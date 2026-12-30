@@ -672,7 +672,10 @@ internal object UpdateNotes {
         "RP311: reproducción móvil en pantalla externa con controles en el teléfono, archivos locales y cambio de pantalla sin reiniciar el reproductor." to "RP311: mobile playback on an external display with phone controls, local files and display switching without restarting the player.",
         "RP311: audio local y controles de audífonos durante la reproducción en pantalla externa; audio dual según el dispositivo." to "RP311: local audio and headset controls during external display playback; dual audio depends on the device."
     )
-    val changes=rp311Changes+rp310Changes+rp309Changes+rp308Changes+rp307Changes+rp306Changes+rp305Changes+rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
+    private val rp312Changes=listOf(
+        "RP312: al buscar en TV, derecha desde el teclado empieza en el primer resultado; las consultas y filtros nuevos reinician la lista sin robar el foco al escribir." to "RP312: when searching on TV, Right from the keyboard starts at the first result; new queries and filters reset the list without stealing focus while typing."
+    )
+    val changes=rp312Changes+rp311Changes+rp310Changes+rp309Changes+rp308Changes+rp307Changes+rp306Changes+rp305Changes+rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
         "RP298: Las fuentes nativas ahora se llaman BruniO + TorBox. Con TorBox activo, BruniO prueba siempre el siguiente enlace si uno falla." to
             "RP298: Native sources are now called BruniO + TorBox. With TorBox on, BruniO always tries the next link if one fails.",
         "RP297: TorBox explica por qué no hay enlaces y permite mostrar todos los idiomas." to
