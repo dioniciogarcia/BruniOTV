@@ -678,7 +678,9 @@ internal object UpdateNotes {
     private val rp314Changes=if(mobileReleaseRP135) listOf(
         "RP314: widget Seguir viendo con carátulas, progreso y acceso directo a la película, el episodio actual o el siguiente disponible." to "RP314: Continue Watching home-screen widget with artwork, progress and direct access to the movie, current episode or next available episode.",
         "Widgets Calendario y Próximamente con el nuevo estilo oscuro de BruniO." to "Calendar and Coming Up widgets refreshed with BruniO's dark design."
-    ) else emptyList()
+    ) else listOf(
+        "RP314: nuevos widgets y rediseño de Calendario y Próximamente en BruniO Mobile. Esta edición no tiene cambios visibles." to "RP314: New Continue Watching widget and refreshed Calendar and Coming Up widgets in BruniO Mobile. This edition has no visible changes."
+    )
     private val rp313Changes=if(mobileReleaseRP135) listOf(
         "RP313: al transmitir a Google TV o Chromecast puedes elegir subtítulos desde el control del celular o la tableta." to "RP313: When casting to Google TV or Chromecast, you can choose subtitles from the phone or tablet remote.",
         "RP313: Audio muestra las pistas que informa la TV u otros enlaces por idioma, que siguen en el mismo minuto." to "RP313: Audio shows the tracks the TV reports, or other links by language that continue at the same minute.",
