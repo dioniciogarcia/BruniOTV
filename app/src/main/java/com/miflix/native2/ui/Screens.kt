@@ -1580,6 +1580,23 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     if(category=="playback" && !state.nativePriorityRP295) item(key="autoplay-next-link") {
                         SettingsTileRC103(tr("Siguiente enlace automático","Autoplay next link"),tr("Si una fuente falla o se queda cargando, intenta la siguiente. Desactivado: eliges otro enlace manualmente.","If a source fails or stalls, try the next one. When off, choose another link manually."),"links",checked=state.autoplayNextLink) {state.saveAutoplayNextLink(!state.autoplayNextLink)}
                     }
+                    if(category=="playback" && !com.miflix.native2.data.LiteEdition.enabled) item(key="tv-device-profile-rp318") {
+                        val deviceContext=LocalContext.current
+                        val detected=remember(state.tvDeviceProfileRP318) {
+                            val display=deviceContext.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(android.view.Display.DEFAULT_DISPLAY)
+                            com.miflix.native2.data.TvDeviceProfileRP318.effective(deviceContext,display) to
+                                com.miflix.native2.data.DevicePlaybackRP290.displayHeight(deviceContext,true)
+                        }
+                        SettingsSectionCard {
+                            val model=if(detected.first==com.miflix.native2.data.TvDeviceProfileRP318.AUTO) android.os.Build.MODEL else detected.first.label
+                            SettingsHeadingRC103(tr("Televisor y resolución","TV and resolution"),"$model · ${if(detected.second>=2160) "4K" else "${detected.second}p"}")
+                            com.miflix.native2.data.TvDeviceProfileRP318.entries.forEach {profile ->
+                                SettingsTileRC103(if(profile==com.miflix.native2.data.TvDeviceProfileRP318.AUTO) tr("Detectar automáticamente","Automatically detect") else profile.label,
+                                    if(profile==com.miflix.native2.data.TvDeviceProfileRP318.AUTO) tr("Usa la pantalla y el dispositivo conectado.","Uses the display and connected device.") else tr("Perfil de compatibilidad 4K guardado en esta TV.","4K compatibility profile saved on this TV."),
+                                    "filters",checked=state.tvDeviceProfileRP318==profile) {state.saveTvDeviceProfileRP318(profile)}
+                            }
+                        }
+                    }
                     if(category=="playback") item(key="video-compatibility-rp302") {
                         SettingsSectionCard {
                             SettingsHeadingRC103(tr("Compatibilidad de video","Video compatibility"),tr("Se guarda solo en este dispositivo.","Saved on this device only."))

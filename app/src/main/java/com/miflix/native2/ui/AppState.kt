@@ -107,6 +107,13 @@ class AppState(context: Context) {
     private data class RememberedStartRP16(val playbackId:String,val imdb:String,val owner:String?,val profile:String,val generation:Long)
     private var rememberedStartRP16:RememberedStartRP16?=null
 
+    internal var tvDeviceProfileRP318 by mutableStateOf(TvDeviceProfileRP318.read(context))
+        private set
+    internal fun saveTvDeviceProfileRP318(profile:TvDeviceProfileRP318) {
+        if(tvDeviceProfileRP318==profile) return
+        tvDeviceProfileRP318=profile; TvDeviceProfileRP318.save(appContext,profile)
+        sourceWarmupJobRP90?.cancel(); discardPreparedVideoRP91()
+    }
     internal var videoCompatibilityRP302 by mutableStateOf(VideoCompatibilityRP302.read(context))
         private set
     internal fun saveVideoCompatibilityRP302(value:VideoCompatibilityRP302) {
@@ -1576,7 +1583,7 @@ class AppState(context: Context) {
         val owner: String?,val profile: String,val cloudId: String,val imdb: String,
         val season: Int,val episode: Int,val year: String,val title: String,
         val manifests: List<String>,val nativeEnabled: Boolean,val nativeVersion: Int,val nativeOnly:Boolean,val nativeSpanishOnly:Boolean,val nativeSizeAscending:Boolean,
-        val sizeLimit: Long,val audio: String,val secondaryAudio: String,val easy:Boolean
+        val sizeLimit: Long,val audio: String,val secondaryAudio: String,val easy:Boolean,val panel:String
     )
     private val playbackLinkCache=com.miflix.native2.data.PlaybackLinkCache<PlaybackCacheKey,SourceLookupResultRP258<StreamChoice>>(
         if(LiteEdition.enabled) 4 else if(BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")) 8 else 12,
@@ -1726,7 +1733,7 @@ class AppState(context: Context) {
         return runCatching {appContext.getSharedPreferences("brunio_local_extras",Context.MODE_PRIVATE).getString("profile:$scope","{}").orEmpty()}.getOrDefault("")
     }
     private fun warmIdentityRP91(item:MediaSummary,imdb:String,season:Int,episode:Int)=WarmIdentityRP91(
-        playbackCacheKey(item,imdb,season,episode),subtitleLanguage,localExtras.revision,videoCompatibilityRP302.name)
+        playbackCacheKey(item,imdb,season,episode),subtitleLanguage,localExtras.revision,videoCompatibilityRP302.name+":"+tvDeviceProfileRP318.name)
     private fun discardPreparedVideoRP91(keepRetry:Boolean=false) {
         if(!keepRetry) {val plan=warmRetryPlanRP92;warmRetryPlanRP92=null;plan?.job?.cancel()}
         val old=preparedVideoRP91 ?: return
@@ -1941,7 +1948,7 @@ class AppState(context: Context) {
 
     private fun playbackCacheKey(item: MediaSummary,imdb: String,season: Int,episode: Int)=PlaybackCacheKey(
         session?.userId,activeProfile.id,item.cloudId,imdb,season,episode,item.year,item.title,
-        activeVodManifestsRP295(),nativeSourceEnabled,nativeRevision,nativeOnlyRP75,nativeSpanishOnlyRP77,nativeSizeAscendingRP77,streamSizeBytes,audioLanguage,secondaryAudioLanguageRP62,easyModeRP79)
+        activeVodManifestsRP295(),nativeSourceEnabled,nativeRevision,nativeOnlyRP75,nativeSpanishOnlyRP77,nativeSizeAscendingRP77,streamSizeBytes,audioLanguage,secondaryAudioLanguageRP62,easyModeRP79,tvDeviceProfileRP318.name)
     private suspend fun resolvePlaybackSources(item: MediaSummary,imdb: String,season: Int,episode: Int,onBatch:(suspend (List<StreamChoice>)->Unit)?=null,onEarly:((SourceLookup)->Unit)?=null, onOutcome:((SourceLookupResultRP258<StreamChoice>)->Unit)?=null):List<StreamChoice> {
         val key=playbackCacheKey(item,imdb,season,episode)
         if(sourceWarmupKeyRP90!=null && sourceWarmupKeyRP90!=key) sourceWarmupJobRP90?.cancel()

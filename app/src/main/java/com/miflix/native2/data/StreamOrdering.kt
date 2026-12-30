@@ -8,8 +8,8 @@ internal object StreamOrdering {
     private val fallbackLimit=com.miflix.native2.player.SourceFallbackBudget.MAX_ATTEMPTS
     private val resolution=Regex("(?<!\\d)(4320|2160|1440|1080|720|576|480|360)(?:p)?(?!\\d)",RegexOption.IGNORE_CASE)
     private val size=Regex("(?<![\\d.])(\\d+(?:[.,]\\d+)?)\\s*(GiB|GB|MiB|MB|TiB|TB)\\b",RegexOption.IGNORE_CASE)
-    private val eightK = Regex("\\b8k\\b")
-    private val fourK = Regex("\\b(4k|uhd)\\b")
+    private val eightK = Regex("(?<![a-z0-9])8k(?![a-z0-9])")
+    private val fourK = Regex("(?<![a-z0-9])(4k|uhd)(?![a-z0-9])")
     private val pendingDownload = Regex("\\bTB[\\s\\p{P}\\p{S}\\p{M}]*Download\\b",RegexOption.IGNORE_CASE)
     fun quality(stream: StreamChoice): Int {
         val text="${stream.name} ${stream.title} ${stream.filename}".lowercase(Locale.ROOT)
