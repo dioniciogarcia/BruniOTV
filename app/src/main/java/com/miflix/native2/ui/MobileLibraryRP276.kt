@@ -126,7 +126,6 @@ internal fun MobileLibraryRP276(state:AppState,destination:Screen,collections:Bo
         MobileSheetRowRP274(tr("Eliminar archivo","Delete file"),"trash") {MobileDownloadsRP134.remove(app,entry.id,scope);removing=null}
     }}
 
-    val resume=if(offline || "continue" in state.hiddenHomeRows) null else state.localRecommendations(if(state.kidsMode) state.kidsContinue.toList() else state.continueWatching.toList()).firstOrNull {it.id>0}
     val width=LocalConfiguration.current.screenWidthDp
     val tablet=mobileTabletRP280()
     val margin=mobileMarginRP280()
@@ -140,10 +139,10 @@ internal fun MobileLibraryRP276(state:AppState,destination:Screen,collections:Bo
     }
     val count=if(ids.size==1) tr("1 título","1 title") else "${ids.size} "+tr("títulos","titles")
     Box(Modifier.fillMaxSize()) {
-        MobileAmbientRP274(resume?.poster ?: resume?.backdrop ?: saved.firstOrNull()?.poster)
+        MobileAmbientRP274(saved.firstOrNull()?.poster)
         LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),state=list,
             contentPadding=PaddingValues(bottom=WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()+MobileLookRP274.dockSpace+24.dp)) {
-            item("header") {if(tablet) MobileTabletLibraryHeroRP281(state,resume,list,remote) else MobileLibraryHeaderRP276(state,resume,remote)}
+            item("header") {if(tablet) MobileTabletLibraryHeroRP281(state,null,list,remote) else MobileLibraryHeaderRP276(state,null,remote)}
             if(offline) item("offline") {MobileOfflineNoticeRP291(state,Modifier.padding(horizontal=margin).padding(bottom=8.dp).widthIn(max=520.dp))}
             else item("tabs") {
                 val size=if(tablet) 20.sp else 18.sp
@@ -152,8 +151,8 @@ internal fun MobileLibraryRP276(state:AppState,destination:Screen,collections:Bo
                     MobileTextTabRP274(tr("Colecciones","Collections"),!downloads && collections,size) {showCollections(true);state.screen=Screen.MY_LIST}
                     if(!state.kidsMode) MobileTextTabRP274(tr("Descargas","Downloads"),downloads,size) {state.screen=Screen.DOWNLOADS}
                 }}
-                if(!tablet) tabs(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(top=if(resume==null) 4.dp else 22.dp))
-                else FlowRow(Modifier.fillMaxWidth().padding(start=margin,end=margin-11.dp).padding(top=if(resume==null) 4.dp else 18.dp,bottom=8.dp),horizontalArrangement=Arrangement.SpaceBetween,itemVerticalAlignment=Alignment.CenterVertically) {
+                if(!tablet) tabs(Modifier.fillMaxWidth().padding(horizontal=20.dp).padding(top=4.dp))
+                else FlowRow(Modifier.fillMaxWidth().padding(start=margin,end=margin-11.dp).padding(top=4.dp,bottom=8.dp),horizontalArrangement=Arrangement.SpaceBetween,itemVerticalAlignment=Alignment.CenterVertically) {
                     tabs(Modifier)
                     if(!downloads && !collections) Row(verticalAlignment=Alignment.CenterVertically) {
                         Text(count,color=MobileLookRP274.soft,fontSize=15.sp,modifier=Modifier.padding(end=12.dp))

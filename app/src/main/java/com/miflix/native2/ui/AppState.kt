@@ -1955,6 +1955,30 @@ class AppState(context: Context) {
             StreamOrdering.sorted(accepted,audio,providerOrder=order,secondaryAudio=secondary,nativeSizeAscending=ascending,nativeSpanishOnly=spanish)
         }
     }
+    /** External receivers cannot necessarily decode the same audio formats as the phone. */
+    internal suspend fun castAudioAlternativeRP310(req:PlayerRequest,stillValid:()->Boolean):StreamChoice? {
+        if(req.live || !CastAudioPolicyRP310.risky(req.stream)) return null
+        val owner=session?.userId
+        val profile=activeProfile.id
+        fun valid()=stillValid() && session?.userId==owner && activeProfile.id==profile && !OfflineModeRP291.active(this)
+        return withTimeoutOrNull(8_000L) {
+            if(!valid()) return@withTimeoutOrNull null
+            val imdb=details?.takeIf {it.summary.cloudId==req.item.cloudId}?.imdbId ?: tmdb.details(req.item).imdbId ?: return@withTimeoutOrNull null
+            val rows=resolveCachedSourcesRP90(req.item,imdb,req.season,req.episode)
+            for(candidate in rows.filter {CastAudioPolicyRP310.preferred(it) && it.requestHeaders.isEmpty() && it.url!=req.stream.url}.take(2)) {
+                if(!valid()) return@withTimeoutOrNull null
+                try {
+                    val resolved=if(candidate.nativeSource!=null) {
+                        if(!nativeStore.enabled(owner)) continue
+                        nativeSources.materialize(candidate,nativeStore.token(owner),::valid)
+                    } else candidate
+                    if(valid() && CastAudioPolicyRP310.direct(resolved)) return@withTimeoutOrNull resolved
+                } catch(e:CancellationException) {throw e} catch(_:Exception) {}
+            }
+            null
+        }
+    }
+
     private suspend fun resolveCachedSourcesRP90(item: MediaSummary,imdb: String,season: Int,episode: Int,
         onBatch:(suspend (List<StreamChoice>)->Unit)?=null,onOutcome:((SourceLookupResultRP258<StreamChoice>)->Unit)?=null,onEarly:((SourceLookup)->Unit)?=null):List<StreamChoice> {
         val key=playbackCacheKey(item,imdb,season,episode)
@@ -4066,48 +4090,61 @@ class AppState(context: Context) {
         screen=Screen.PLAYER
     }
     suspend fun downloadMobileItemRP134(item:MediaSummary,season:Int=0,episode:Int=0) {
-        downloadMobileEpisodesRP134(item,season,if(episode>0) listOf(episode) else listOf(0),false)
+        downloadMobileEpisodesRP134(item,listOf(season to episode),false)
     }
     suspend fun downloadMobileSeasonRP134() {
         val item=selected ?: return
-        val season=currentSeason
-        val today=java.time.LocalDate.now().toString()
-        val rows=episodes.filter {it.season==season && it.airDate.isNotBlank() && it.airDate<=today}.map {it.episode}.distinct()
-        require(rows.isNotEmpty()) {tr("No hay episodios estrenados disponibles.","No released episodes available.")}
-        downloadMobileEpisodesRP134(item,season,rows,true)
+        val rows=EpisodeDownloadSelectionRP310.released(tmdb.browseSeason(item,currentSeason),java.time.LocalDate.now().toString())
+        downloadMobileSelectionRP310(item,rows,true)
     }
-    private suspend fun downloadMobileEpisodesRP134(item:MediaSummary,season:Int,numbers:List<Int>,wholeSeason:Boolean) {
-        if(mobileDownloadBusyRP134) return
+    internal suspend fun downloadMobileSelectionRP310(item:MediaSummary,rows:List<EpisodeSummary>,wholeSeason:Boolean) {
+        val targets=EpisodeDownloadSelectionRP310.released(rows,java.time.LocalDate.now().toString()).map {it.season to it.episode}
+        if(targets.isEmpty()) return
+        downloadMobileEpisodesRP134(item,targets,wholeSeason)
+    }
+    private suspend fun downloadMobileEpisodesRP134(item:MediaSummary,targets:List<Pair<Int,Int>>,wholeSeason:Boolean) {
+        if(mobileDownloadBusyRP134 || targets.isEmpty()) return
         require(BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile") && !kidsMode)
         val account=session?.userId;val profile=activeProfile.id
         val scope=MobileDownloadsRP134.owner(appContext)
-        fun valid()=session?.userId==account && activeProfile.id==profile
+        fun valid()=session?.userId==account && activeProfile.id==profile && !OfflineModeRP291.active(this)
         mobileDownloadBusyRP134=true
-        var queued=0;var failed=0
+        var queued=0;var skipped=0
+        val failed=mutableListOf<Pair<Int,Int>>()
+        val torrents=mutableMapOf<String,Pair<Long,org.json.JSONObject>>()
+        val numbers=targets.distinct()
         try {
             val imdb=tmdb.details(item).imdbId ?: error(tr("Identificador de IMDb no disponible","IMDb ID unavailable"))
-            if(wholeSeason) MobileDownloadsRP134.planned(appContext,scope,item,season,numbers.size)
-            for(episode in numbers) {
+            if(wholeSeason) numbers.groupBy {it.first}.forEach {(season,eps)->MobileDownloadsRP134.planned(appContext,scope,item,season,eps.size)}
+            val device=withContext(Dispatchers.IO) {DevicePlaybackRP290.capture(appContext)}
+            val existing=withContext(Dispatchers.IO) {MobileDownloadsRP134.entries(appContext,scope)}
+                .filter {it.item.cloudId==item.cloudId && (it.uri!=null || it.status in listOf(android.app.DownloadManager.STATUS_PENDING,android.app.DownloadManager.STATUS_RUNNING,android.app.DownloadManager.STATUS_PAUSED))}
+                .map {it.season to it.episode}.toSet()
+            for((season,episode) in numbers) {
                 if(!valid()) break
-                mobileDownloadStatusRP134=tr("Preparando descarga ","Preparing download ")+"${queued+failed+1}/${numbers.size}"
+                mobileDownloadStatusRP134=tr("Preparando descarga ","Preparing download ")+"${queued+failed.size+skipped+1}/${numbers.size}"
+                if((season to episode) in existing) {skipped++;continue}
                 try {
-                    val rows=resolvePlaybackSources(item,imdb,season,episode)
-                    val device=withContext(Dispatchers.IO) {DevicePlaybackRP290.capture(appContext)}
+                    val rows=resolveCachedSourcesRP90(item,imdb,season,episode)
                     var ready:StreamChoice?=null
                     for(candidate in device.compatible(rows).filter(MobileDownloadRP133::eligible).sortedBy(device::penalty)) {
+                        if(!valid()) break
                         try {
-                            val source=if(candidate.nativeSource!=null) withTimeoutOrNull(15_000) {nativeSources.materialize(candidate,nativeStore.token(account),::valid)} else candidate
+                            val source=if(candidate.nativeSource!=null) withTimeoutOrNull(20_000) {nativeSources.materializeDownloadRP310(candidate,nativeStore.token(account),::valid,torrents)} else candidate
                             if(source!=null && MobileDownloadRP133.direct(source) && MobileDownloadRP133.eligible(source)) {ready=source;break}
                         } catch(e:CancellationException) {throw e} catch(_:Exception) { }
                     }
-                    val source=ready ?: error(tr("No hay archivos disponibles para descargar","No downloadable file"))
                     if(!valid()) break
-                    kotlinx.coroutines.withContext(Dispatchers.IO) {MobileDownloadsRP134.enqueue(appContext,item,source,season,episode,scope)}
+                    val source=ready ?: error(tr("No hay archivos disponibles para descargar","No downloadable file"))
+                    withContext(Dispatchers.IO) {MobileDownloadsRP134.enqueue(appContext,item,source,season,episode,scope)}
                     queued++
-                } catch(e:CancellationException) {throw e} catch(_:Exception) {failed++}
+                } catch(e:CancellationException) {throw e} catch(_:Exception) {failed.add(season to episode)}
             }
-            mobileDownloadStatusRP134=tr("En cola: ","Queued: ")+queued+if(failed>0) tr(" · Sin enlace descargable: "," · No downloadable source: ")+failed else ""
-        } finally {mobileDownloadBusyRP134=false}
+            mobileDownloadStatusRP134=tr("En cola: ","Queued: ")+queued+
+                (if(skipped>0) tr(" · Ya en descargas: "," · Already downloaded or queued: ")+skipped else "")+
+                (if(failed.isNotEmpty()) tr(" · Sin enlace descargable: "," · No downloadable source: ")+failed.size+
+                    (if(item.type=="series") " ("+failed.take(12).joinToString { "S${it.first}E${it.second}" }+")" else "") else "")
+        } finally {torrents.clear();mobileDownloadBusyRP134=false}
     }
 
     internal val dailyRotationRP188=com.miflix.native2.data.DailyRotationRepositoryRP188()

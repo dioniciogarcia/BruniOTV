@@ -155,7 +155,15 @@ class NativeSourceRepository(private val cacheResolvedLinks:Boolean=false,privat
     }
     suspend fun materialize(stream: StreamChoice,token: String,stillValid: () -> Boolean): StreamChoice =
         materializeTracked(stream,token,stillValid,{})
-    internal suspend fun materializeTracked(stream:StreamChoice,token:String,stillValid:()->Boolean,onCacheHit:()->Unit):StreamChoice = playbackLock.withLock {
+    internal suspend fun materializeTracked(stream:StreamChoice,token:String,stillValid:()->Boolean,onCacheHit:()->Unit):StreamChoice =
+        materializeInternal(stream,token,stillValid,onCacheHit,null)
+
+    /** One registration per cached torrent in a download batch; every file is still checked by exact path and size. */
+    internal suspend fun materializeDownloadRP310(stream:StreamChoice,token:String,stillValid:()->Boolean,torrents:MutableMap<String,Pair<Long,JSONObject>>):StreamChoice =
+        materializeInternal(stream,token,stillValid,{},torrents)
+
+    private suspend fun materializeInternal(stream:StreamChoice,token:String,stillValid:()->Boolean,onCacheHit:()->Unit,
+        downloadTorrents:MutableMap<String,Pair<Long,JSONObject>>?):StreamChoice = playbackLock.withLock {
         val source=stream.nativeSource ?: return@withLock stream
         currentCoroutineContext().ensureActive();check(stillValid()) { "Playback changed" }
         val generation=resolvedLinks.generation()
@@ -165,6 +173,8 @@ class NativeSourceRepository(private val cacheResolvedLinks:Boolean=false,privat
             onCacheHit()
             return@withLock stream.copy(url=link,nativeSource=null,sourceUrl=stream.sourceUrl.ifBlank {stream.url})
         }}
+        val registered=downloadTorrents?.get(source.hash)
+        val (id,torrent)=registered ?: run {
         // Recheck availability immediately before registering only the selected cached torrent.
         val cached=api("torrents/checkcached?hash=${source.hash}&format=object&list_files=true",token).optJSONObject("data")
         val data=cached?.optJSONObject(source.hash) ?: cached?.optJSONObject(source.hash.uppercase(Locale.ROOT))
@@ -180,6 +190,8 @@ class NativeSourceRepository(private val cacheResolvedLinks:Boolean=false,privat
         val torrent=api("torrents/mylist?id=$id&bypass_cache=true",token).optJSONObject("data")
             ?: error("TorBox · file list unavailable; retry")
         check(torrent.optBoolean("download_present")) { "TorBox · file not ready; choose another link" }
+        (id to torrent).also {downloadTorrents?.put(source.hash,it)}
+        }
         val file=files(torrent).firstOrNull { fileName(it)==source.fileName && it.optLong("size")==source.fileSize }
             ?: files(torrent).filter {
                 NativeSourceMatching.sameFilePath(fileName(it),source.fileName) && it.optLong("size")==source.fileSize

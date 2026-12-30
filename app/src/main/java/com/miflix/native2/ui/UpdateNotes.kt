@@ -662,7 +662,12 @@ internal object UpdateNotes {
         "RP309: diseño renovado en enlaces, episodios, audio, subtítulos, cola, calendario, sala y los demás menús." to "RP309: New design for links, episodes, audio, subtitles, queue, calendar, Watch Party and the other menus.",
         "RP309: ver la lista de episodios ya no pausa el video." to "RP309: Browsing episodes no longer pauses the video."
     ))
-    val changes=rp309Changes+rp308Changes+rp307Changes+rp306Changes+rp305Changes+rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
+    private val rp310Changes=listOf(
+        "RP310: Biblioteca sin Seguir viendo duplicado; pestañas arriba, búsqueda más limpia e icono Cast conectado relleno." to "RP310: Library removes the duplicate Continue Watching; tabs at the top, cleaner Search and filled connected Cast icon.",
+        "RP310: descarga de episodios individuales o temporadas completas, selección múltiple y reutilización de archivos del mismo paquete." to "RP310: download individual episodes or full seasons, multi-select and reuse registrations for files in the same pack.",
+        "RP310: selección de fuentes con audio compatible para receptores externos cuando sea posible y detección mejorada del contenedor." to "RP310: choose receiver-compatible audio sources when available and improve container detection."
+    )
+    val changes=rp310Changes+rp309Changes+rp308Changes+rp307Changes+rp306Changes+rp305Changes+rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
         "RP298: Las fuentes nativas ahora se llaman BruniO + TorBox. Con TorBox activo, BruniO prueba siempre el siguiente enlace si uno falla." to
             "RP298: Native sources are now called BruniO + TorBox. With TorBox on, BruniO always tries the next link if one fails.",
         "RP297: TorBox explica por qué no hay enlaces y permite mostrar todos los idiomas." to

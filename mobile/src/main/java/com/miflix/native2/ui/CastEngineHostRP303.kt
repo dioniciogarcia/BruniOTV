@@ -192,17 +192,10 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
     private fun matchesNative(req:PlayerRequest,status:org.json.JSONObject):Boolean = status.optBoolean("active") && status.optString("cloud")==req.item.cloudId && (req.item.type!="series" || status.optInt("season")==req.season && status.optInt("episode")==req.episode)
     private fun direct(req:PlayerRequest):Boolean = castDirectRP303(req.stream.url,req.stream.requestHeaders.isNotEmpty())
     private fun client():RemoteMediaClient?=session?.takeIf {it.isConnected}?.remoteMediaClient
-    private fun mime(req:PlayerRequest):String {
-        val path=req.stream.url.substringBefore('?').lowercase()
-        return when {
-            path.endsWith(".m3u8") || req.liveMime.contains("mpegurl",true)->"application/x-mpegURL"
-            path.endsWith(".mpd")->"application/dash+xml"
-            path.endsWith(".mkv")->"video/x-matroska"
-            path.endsWith(".webm")->"video/webm"
-            else->"video/mp4"
-        }
-    }
-    suspend fun startPlayback(req:PlayerRequest) {
+    private fun mime(req:PlayerRequest)=CastAudioPolicyRP310.mime(req.stream,req.liveMime)
+    suspend fun startPlayback(original:PlayerRequest) {
+        var req=original
+        var warning=""
         val device=ready ?: return
         if(!allowed() || blocked==req.playbackId || loadedId==req.playbackId || inFlight!=null) return
         val at=if(req.live) 0L else if(localOfferId==req.playbackId) runCatching {localPosition?.invoke()}.getOrNull() ?: req.resumeMs else req.resumeMs
@@ -218,6 +211,15 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
             val dlna=receiver
             withTimeout(30000L) {
                 val localNative=native
+                if(localNative==null && !req.live && CastAudioPolicyRP310.risky(req.stream)) {
+                    val alternative=try {
+                        state.castAudioAlternativeRP310(req) {
+                            ready?.id==device.id && allowed() && state.playerRequest?.playbackId==req.playbackId
+                        }
+                    } catch(e:CancellationException) {throw e} catch(_:Exception) {null}
+                    if(alternative!=null) req=req.copy(stream=alternative)
+                    else warning=tr("El formato de audio puede no ser compatible con este receptor.","The receiver may not support this audio format.")
+                }
                 if(localNative!=null) {
                     localNative.play(req)
                     while(!matchesNative(req,localNative.status())) delay(700)
@@ -255,7 +257,7 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
             state.abortPlaybackLoading()
             state.miniPlayer=false
             state.screen=req.returnScreen ?: if(req.live) Screen.LIVE_TV else Screen.DETAILS
-            publish(CastLinkRP291.CONNECTED,device,"")
+            publish(CastLinkRP291.CONNECTED,device,warning)
             watch(req)
         } catch(e:CancellationException) {
             throw e

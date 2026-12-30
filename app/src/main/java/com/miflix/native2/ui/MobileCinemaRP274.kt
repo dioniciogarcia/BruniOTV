@@ -146,6 +146,7 @@ private val mobileGlyphsRP274=mapOf(
     "cc" to "M3.5 5H20.5V17H13L9 20.5V17H3.5ZM7 9.5H12M14.5 9.5H17M7 13H9.5M12 13H17",
     "audio" to "M4 14V12A8 8 0 0 1 20 12V14M4 13.5H7.5V20H5.5A1.5 1.5 0 0 1 4 18.5ZM20 13.5H16.5V20H18.5A1.5 1.5 0 0 0 20 18.5Z",
     "cast" to "M3.5 8.5V5H20.5V19H14M3.5 12A7 7 0 0 1 10.5 19M3.5 15.5A3.5 3.5 0 0 1 7 19M3.5 19H3.51",
+    "cast-connected" to "M3.5 5H20.5V19H14V16H17.5V8H3.5ZM3.5 11A8 8 0 0 1 11.5 19H9.5A6 6 0 0 0 3.5 13ZM3.5 15A4 4 0 0 1 7.5 19H5.5A2 2 0 0 0 3.5 17ZM3.5 19H4V19.5H3.5Z",
     "full" to "M4 9V4.5H8.5M15.5 4.5H20V9M20 15V19.5H15.5M8.5 19.5H4V15",
     "speed" to "M5.5 18.5A9 9 0 1 1 18.5 18.5M12 13L15.5 8.5M12 13H12.01",
     "chat" to "M4 5H20V16.5H12L7.5 20V16.5H4Z",
@@ -193,6 +194,16 @@ internal fun MobileGlyphButtonRP274(icon:String,label:String,modifier:Modifier=M
         .then(if(glass) Modifier.background(MobileLookRP274.glass).border(1.dp,Color.White.copy(alpha=.08f),CircleShape) else Modifier)
         .clickable(touch,LocalIndication.current,onClickLabel=label,role=Role.Button,onClick=click).semantics {contentDescription=label},
         contentAlignment=Alignment.Center) {MobileGlyphRP274(icon,Modifier.popRP285(icon to filled),filled=filled)}
+}
+
+@Composable
+internal fun MobileCastButtonRP310(click:()->Unit) {
+    val engine=CastBridgeRP291.engine
+    val ui=engine?.ui?.collectAsState()?.value
+    val connected=ui?.device!=null && ui.link in setOf(CastLinkRP291.CONNECTING,CastLinkRP291.CONNECTED)
+    MobileGlyphButtonRP274(if(connected) "cast-connected" else "cast",
+        if(connected) tr("Transmitiendo a ","Casting to ")+ui?.device?.name.orEmpty() else tr("Transmitir","Cast"),
+        filled=connected,click=click)
 }
 
 @Composable
@@ -288,7 +299,7 @@ internal fun MobileTopActionsRP274(state:AppState,remote:()->Unit) {
     Row(verticalAlignment=Alignment.CenterVertically) {
         if(!state.kidsMode && !state.easyModeRP79) {
             // Beside a page title there is only room for it when the screen and the text size allow.
-            if(state.screen==Screen.HOME || LocalConfiguration.current.screenWidthDp/LocalDensity.current.fontScale>=360f) MobileGlyphButtonRP274("cast",tr("Transmitir","Cast"),click=remote)
+            if(state.screen==Screen.HOME || LocalConfiguration.current.screenWidthDp/LocalDensity.current.fontScale>=360f) MobileCastButtonRP310(remote)
             MobileGlyphButtonRP274("bell",tr("Notificaciones","Notifications")) {state.screen=Screen.NOTIFICATIONS}
         }
         // The profile page holds the settings; Kids mode only offers switching profiles, as before.

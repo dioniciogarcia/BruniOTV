@@ -232,7 +232,7 @@ private fun MobileTabletHeaderRP280(state:AppState,item:MediaSummary,detail:Medi
             }
             if(!state.kidsMode) {
                 val mark=mobileTitleMarkRP291(state,item,downloads.value.orEmpty())
-                MobileFlatRP280("download",if(mark.held) tr("Ver descarga","View download") else tr("Descargar temporada seleccionada","Download selected season"),mark.held || (!state.mobileDownloadBusyRP134 && !state.selectedUpcoming),mark) {if(mark.held) state.screen=Screen.DOWNLOADS else state.launch {state.downloadMobileSeasonRP134()}}
+                MobileFlatRP280("download",tr("Elegir episodios para descargar","Choose episodes to download"),!state.mobileDownloadBusyRP134 && !state.selectedUpcoming,mark) {sheet("download-episodes")}
             }
         }
     }

@@ -135,7 +135,6 @@ internal fun MobileSearchRP133(state:AppState,remote:()->Unit) {
                         }
                     }
                 } else {
-                    item("hint",span={GridItemSpan(maxLineSpan)}) {MobileNoteRP276(tr("Busca en español o inglés. También por actor o director.","Search in Spanish or English, including actors and directors."))}
                     if(discover.isNotEmpty() || filter.isNotBlank()) {
                         item("discover",span={GridItemSpan(maxLineSpan)}) {
                             FlowRow(Modifier.fillMaxWidth().padding(top=12.dp),horizontalArrangement=Arrangement.SpaceBetween,itemVerticalAlignment=Alignment.CenterVertically) {

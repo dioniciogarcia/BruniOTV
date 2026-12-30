@@ -92,7 +92,7 @@ internal fun MobilePlayerControlsRP133(request:PlayerRequest,paused:Boolean,posi
                 val code=MobilePlayerFormatRP279.code(request)
                 if(code.isNotBlank()) Text(code,color=MobileLookRP274.soft,fontSize=if(tablet) 15.sp else 13.sp,lineHeight=if(tablet) 20.sp else 17.sp,maxLines=1)
             }
-            MobileGlyphButtonRP274("cast",tr("Transmitir","Cast")) {action {
+            MobileCastButtonRP310 {action {
                 val engine=CastBridgeRP291.engine
                 if(engine==null) roku=true else {engine.offerLocal(request) {player?.currentPosition ?: position};CastBridgeRP291.sheetOpen=true}
             }}

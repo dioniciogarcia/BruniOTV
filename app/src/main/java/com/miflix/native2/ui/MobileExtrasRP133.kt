@@ -38,7 +38,7 @@ internal object MobileDownloadRP133 {
         require(eligible(stream)) {"Download requires a known file size of 8 GB or less, excluding remux"}
         require(direct(stream)) {"This source is not a downloadable video file"}
         val ext=stream.filename.substringAfterLast('.').lowercase().takeIf {it in listOf("mp4","mkv","webm","ts","mov")} ?: java.net.URI(stream.url).path.substringAfterLast('.').lowercase(java.util.Locale.ROOT)
-        val name=title.replace(Regex("[^\\p{L}\\p{N} ._-]"),"_").take(90).ifBlank {"BruniO"}+"-"+System.currentTimeMillis()+"."+ext
+        val name=title.replace(Regex("[^\\p{L}\\p{N} ._-]"),"_").take(90).ifBlank {"BruniO"}+"-"+java.util.UUID.randomUUID().toString()+"."+ext
         val request=DownloadManager.Request(Uri.parse(stream.url)).setTitle(title.take(100))
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
         stream.requestHeaders.forEach {(key,value)->if(!key.contains('\n') && !value.contains('\n') && !value.contains('\r')) request.addRequestHeader(key,value)}

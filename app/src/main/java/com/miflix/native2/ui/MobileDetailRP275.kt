@@ -80,6 +80,7 @@ internal fun MobileDetailsRP133(state:AppState) {
     person?.let {MobileFilmographyRP141(state,it) {person=null}}
     LaunchedEffect(sheet) {if(sheet=="external-player" || sheet=="external-share") {external(sheet=="external-player");sheet=""}}
     when(sheet) {
+        "download-episodes"->MobileEpisodeDownloadSheetRP310(state,item,detail?.seasonCount ?: 1) {sheet=""}
         "rate"->MobileRatingRP164(state,item) {sheet=""}
         "collection"->MobileCollectionsRP204(state,adding=item) {sheet=""}
         "friends"->MobileSheetRP274(tr("Amigos que ya la vieron","Friends who watched"),{sheet=""}) {
@@ -111,6 +112,9 @@ internal fun MobileDetailsRP133(state:AppState) {
             MobileSheetRowRP274(tr("Compartir enlace de reproducción","Share streaming link"),"share") {episodeMenu=null;external(false,ep)}
             MobileSheetRowRP274(tr("Reproducir en reproductor externo","Play on an external player"),"link") {episodeMenu=null;external(true,ep)}
         }
+        if(!state.kidsMode && !state.mobileDownloadBusyRP134 && !state.selectedUpcoming && MobileTabletRP280.released(ep,java.time.LocalDate.now().toString())) {
+            MobileSheetRowRP274(tr("Descargar episodio","Download episode"),"download") {episodeMenu=null;state.launch {state.downloadMobileItemRP134(item,ep.season,ep.episode)}}
+        }
         MobileSheetRowRP274(tr("Marcar visto","Mark watched"),"check") {state.markWatched(item,ep.season,ep.episode);episodeMenu=null}
     }}
 
@@ -128,7 +132,7 @@ internal fun MobileDetailsRP133(state:AppState) {
             item("hero") {MobileDetailHeroRP275(state,item,detail,friends.size,if(externalAllowed) ({external(false)}) else null) {sheet="friends"}}
             // Actions come before the synopsis: a long text must never push them behind the floating bar.
             item("play") {MobileDetailPlayRP275(state,item,resume,if(externalAllowed) ({external(true)}) else null)}
-            item("actions") {MobileDetailActionsRP275(state,item,saved) {sheet="more"}}
+            item("actions") {MobileDetailActionsRP275(state,item,saved,chooseEpisodes={sheet="download-episodes"}) {sheet="more"}}
             if(item.overview.isNotBlank()) item("synopsis") {MobileDetailSynopsisRP275(item)}
             val cast=detail?.cast.orEmpty()
             if(series) {
@@ -236,7 +240,7 @@ internal fun MobileDetailSynopsisRP275(item:MediaSummary,margin:Dp=20.dp) {
 }
 
 @Composable
-private fun MobileDetailActionsRP275(state:AppState,item:MediaSummary,downloads:State<List<MobileDownloadEntryRP134>?>,more:()->Unit) {
+private fun MobileDetailActionsRP275(state:AppState,item:MediaSummary,downloads:State<List<MobileDownloadEntryRP134>?>,chooseEpisodes:()->Unit,more:()->Unit) {
     val context=LocalContext.current
     val saved=item.cloudId in state.favorites
     val series=item.type=="series"
@@ -245,10 +249,11 @@ private fun MobileDetailActionsRP275(state:AppState,item:MediaSummary,downloads:
         Row(Modifier.fillMaxWidth().padding(horizontal=8.dp).padding(top=8.dp)) {
             MobileDetailActionRP275(if(saved) "check" else "plus",tr("Mi lista","My list"),if(saved) tr("Quitar de Mi lista","Remove from My list") else tr("Añadir a Mi lista","Add to My list")) {state.toggleFavorite(item)}
             if(!state.kidsMode) {
-                // For series this saves the whole selected season, so the button says which one.
-                val label=DownloadMarksRP291.word(mark) ?: tr("Descargar","Download")+if(series) " "+tr("T","S")+state.currentSeason else ""
-                MobileDetailActionRP275("download",label,if(mark.held) tr("Ver descarga","View download") else if(series) tr("Descargar temporada seleccionada","Download selected season") else tr("Descargar película","Download movie"),
-                    enabled=mark.held || (!state.mobileDownloadBusyRP134 && !state.selectedUpcoming),mark=mark) {if(mark.held) state.screen=Screen.DOWNLOADS else state.launch {if(series) state.downloadMobileSeasonRP134() else state.downloadMobileItemRP134(item)}}
+                val label=if(series) tr("Descargar","Download") else DownloadMarksRP291.word(mark) ?: tr("Descargar","Download")
+                MobileDetailActionRP275("download",label,if(series) tr("Elegir episodios para descargar","Choose episodes to download") else if(mark.held) tr("Ver descarga","View download") else tr("Descargar película","Download movie"),
+                    enabled=(!series && mark.held) || (!state.mobileDownloadBusyRP134 && !state.selectedUpcoming),mark=mark) {
+                    if(series) chooseEpisodes() else if(mark.held) state.screen=Screen.DOWNLOADS else state.launch {state.downloadMobileItemRP134(item)}
+                }
             }
             MobileDetailActionRP275("trailer",tr("Tráiler","Trailer"),tr("Ver tráiler","Watch trailer")) {state.launch {openTrailerRP274(state,context,item)}}
             if(!state.kidsMode && !state.easyModeRP79) MobileDetailActionRP275("friends","Party",tr("Crear Watch Party","Create Watch Party")) {state.launch {if(state.createWatchParty(true)!=null) state.screen=Screen.WATCH_PARTY}}
