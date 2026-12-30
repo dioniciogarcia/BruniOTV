@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
@@ -132,7 +133,7 @@ internal fun MobileLibraryRP276(state:AppState,destination:Screen,collections:Bo
     val columns=if(tablet) MobileTabletFormatRP281.columns(width-margin.value.toInt()*2,width>LocalConfiguration.current.screenHeightDp) else if(width>=600) (width/170).coerceIn(3,8) else 2
     val gap=if(tablet) 14.dp else 12.dp
     val split=mobileSplitRP281()
-    val list=rememberLazyListState()
+    val list=if(!downloads && !collections) remember(owner) {LazyListState()} else rememberLazyListState()
     val listActions:@Composable ()->Unit={
         MobileGlyphButtonRP274("refresh",tr("Actualizar","Refresh")) {refresh()}
         MobileGlyphButtonRP274("more",tr("Más opciones de Mi lista","More My list options")) {sheet="more"}

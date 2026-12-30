@@ -4,6 +4,7 @@ package com.miflix.native2.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -58,9 +59,9 @@ internal class TvListStateRP287(val series:List<MediaSummary>,val movies:List<Me
 /** The title under the remote fills the page; every saved title is in one row of posters. */
 @Composable
 internal fun TvMyListRP287(state:AppState,owner:String,rows:TvListStateRP287,order:String,orders:List<Pair<String,String>>,onOrder:(String)->Unit,filtered:Boolean,onFilters:(()->Unit)?,
-        onTrakt:()->Unit,onRefresh:()->Unit,onRetry:()->Unit) {
-    var tab by rememberSaveable(owner) {mutableStateOf("all")}
-    var spot by rememberSaveable(owner) {mutableStateOf<String?>(null)}
+        onTrakt:()->Unit,onRefresh:()->Unit,onRetry:()->Unit,filterSignature:String="") {
+    var tab by remember(owner) {mutableStateOf("all")}
+    var spot by remember(owner,tab,order,filterSignature) {mutableStateOf<String?>(null)}
     var sorting by remember {mutableStateOf(false)}
     var more by remember {mutableStateOf(false)}
     val titles=when(tab) {"movies"->rows.movies;"series"->rows.series;else->rows.all}
@@ -81,24 +82,36 @@ internal fun TvMyListRP287(state:AppState,owner:String,rows:TvListStateRP287,ord
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val margin=TvLookRP286.margin
             val gap=14.dp
-            val cell=(maxWidth-margin*2-gap*6)/7
-            Column(Modifier.fillMaxSize().padding(bottom=34.dp),verticalArrangement=Arrangement.Bottom) {
-                Column(Modifier.padding(horizontal=margin).widthIn(max=620.dp).focusGroup(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                    if(picked==null) {
-                        TvTitleRP287(tr("Mi lista","My List"),size=42)
-                        TvNoteRP287(if(rows.loading) tr("Cargando tu lista…","Loading your list…") else rows.empty)
-                    } else {
-                        val progress=state.progress[picked.cloudId]
-                        TvTitleRP287(picked.title,size=tvHeroSizeRP287(picked.title)-4,lines=2)
-                        val caption=TvLookRP286.resumeCaption(progress,picked.type=="series")
-                        if((progress?.percent ?: 0.0) in 1.0..95.0) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
-                            MobileProgressRP274(progress?.percent ?: 0.0,Modifier.width(220.dp))
-                            if(caption.isNotBlank()) Text(caption,color=Color.White,fontSize=15.sp,lineHeight=20.sp,fontWeight=FontWeight.Medium)
-                        } else Text(listOf(if(picked.type=="series") tr("Serie","Series") else tr("Película","Movie"),picked.year,if(picked.rating>0) "★ %.1f".format(picked.rating) else "").filter {it.isNotBlank()}.joinToString("  ·  "),
-                            color=Color.White,fontSize=15.sp,lineHeight=20.sp,fontWeight=FontWeight.Medium)
-                        if(picked.overview.isNotBlank()) Text(picked.overview,color=TvLookRP286.ink,fontSize=15.sp,lineHeight=21.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
-                        Row(Modifier.padding(top=6.dp)) {
-                            TvPillRP286(if((progress?.percent ?: 0.0) in 1.0..95.0) tr("Continuar","Continue") else tr("Ver detalles","View details"),if((progress?.percent ?: 0.0) in 1.0..95.0) "play" else "info",onHold={state.titleActions(picked)}) {state.launch {state.open(picked)}}
+            // A fixed poster/tabs/footer geometry leaves a bounded preview above them.
+            // Focused metadata never participates in measuring the navigation.
+            val cell=minOf((maxWidth-margin*2-gap*6)/7,((maxHeight*.41f-16.dp)/1.5f).coerceAtLeast(1.dp))
+            Column(Modifier.fillMaxSize()) {
+                BoxWithConstraints(Modifier.weight(1f).padding(horizontal=margin).widthIn(max=620.dp).focusGroup()) {
+                    val roomy=maxHeight>=218.dp
+                    val titleHeight=if(roomy) 80.dp else 42.dp
+                    val synopsisHeight=if(maxHeight>=158.dp) 42.dp else 21.dp
+                    Column(Modifier.fillMaxWidth().align(Alignment.BottomStart),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.fillMaxWidth().height(titleHeight),contentAlignment=Alignment.BottomStart) {
+                            TvTitleRP287(picked?.title ?: tr("Mi lista","My List"),size=if(roomy) 34 else 30,lines=if(roomy) 2 else 1)
+                        }
+                        val progress=picked?.let {state.progress[it.cloudId]}
+                        val resumable=(progress?.percent ?: 0.0) in 1.0..95.0
+                        Box(Modifier.fillMaxWidth().height(24.dp),contentAlignment=Alignment.CenterStart) {
+                            if(picked!=null) {
+                                val caption=TvLookRP286.resumeCaption(progress,picked.type=="series")
+                                if(resumable) Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                                    MobileProgressRP274(progress?.percent ?: 0.0,Modifier.width(220.dp))
+                                    if(caption.isNotBlank()) Text(caption,color=Color.White,fontSize=15.sp,lineHeight=20.sp,fontWeight=FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                } else Text(listOf(if(picked.type=="series") tr("Serie","Series") else tr("Película","Movie"),picked.year,if(picked.rating>0) "★ %.1f".format(picked.rating) else "").filter {it.isNotBlank()}.joinToString("  ·  "),
+                                    color=Color.White,fontSize=15.sp,lineHeight=20.sp,fontWeight=FontWeight.Medium,maxLines=1,overflow=TextOverflow.Ellipsis)
+                            }
+                        }
+                        Box(Modifier.fillMaxWidth().height(synopsisHeight)) {
+                            Text(picked?.overview ?: if(rows.loading) tr("Cargando tu lista…","Loading your list…") else rows.empty,
+                                color=TvLookRP286.ink,fontSize=15.sp,lineHeight=21.sp,maxLines=if(synopsisHeight==42.dp) 2 else 1,overflow=TextOverflow.Ellipsis)
+                        }
+                        Box(Modifier.fillMaxWidth().height(44.dp),contentAlignment=Alignment.CenterStart) {
+                            if(picked!=null) TvPillRP286(if(resumable) tr("Continuar","Continue") else tr("Ver detalles","View details"),if(resumable) "play" else "info",onHold={state.titleActions(picked)}) {state.launch {state.open(picked)}}
                         }
                     }
                 }
@@ -110,10 +123,13 @@ internal fun TvMyListRP287(state:AppState,owner:String,rows:TvListStateRP287,ord
                     TvTextTabRP287(orders.firstOrNull {it.first==order}?.second.orEmpty(),false,icon="caret") {sorting=true}
                     TvTextTabRP287(tr("Más","More"),false,icon="more") {more=true}
                 }
-                TvPosterRowRP287(state,"mylist:$owner",titles,cell,rows.loading,loadMore) {spot=it.cloudId}
+                key(owner,tab,order,filterSignature) {
+                    TvPosterRowRP287(state,titles,cell,rows.loading,loadMore) {spot=it.cloudId}
+                }
+                // Reserve the footer even during refresh so the rail and filters do not jump.
                 val note=rows.message.ifBlank {rows.notice}
-                if(note.isNotBlank()) Row(Modifier.padding(start=margin,end=margin,top=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                    TvNoteRP287(note,Modifier.weight(1f,fill=false))
+                Row(Modifier.fillMaxWidth().height(34.dp).padding(horizontal=margin),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Text(note,color=TvSkinRP287.muted,fontSize=14.sp,lineHeight=19.sp,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
                     if(rows.message.isNotBlank()) TvTextTabRP287(tr("Reintentar","Retry"),false,icon="refresh",onClick=onRetry)
                 }
             }
@@ -122,8 +138,14 @@ internal fun TvMyListRP287(state:AppState,owner:String,rows:TvListStateRP287,ord
 }
 
 @Composable
-private fun TvPosterRowRP287(state:AppState,key:String,titles:List<MediaSummary>,cell:androidx.compose.ui.unit.Dp,loading:Boolean,loadMore:(()->Unit)?,onFocused:(MediaSummary)->Unit) {
-    val list=rememberLazyListState()
+private fun TvPosterRowRP287(state:AppState,titles:List<MediaSummary>,cell:androidx.compose.ui.unit.Dp,loading:Boolean,loadMore:(()->Unit)?,onFocused:(MediaSummary)->Unit) {
+    // Do not restore a saved offset from a previous My List visit or filter.
+    val list=remember {LazyListState()}
+    val first=remember {FocusRequester()}
+    var entered by remember {mutableStateOf(false)}
+    LaunchedEffect(titles.firstOrNull()?.cloudId) {
+        if(!entered && titles.isNotEmpty()) list.scrollToItem(0)
+    }
     val arrived=remember {FocusRequester()}
     // After "Load more", the remote moves to the first new poster.
     var waiting by remember {mutableIntStateOf(-1)}
@@ -134,10 +156,12 @@ private fun TvPosterRowRP287(state:AppState,key:String,titles:List<MediaSummary>
             waiting=-1
         }
     }
-    LazyRow(Modifier.fillMaxWidth().height(cell*1.5f+16.dp).smoothHorizontalDpad(),state=list,contentPadding=PaddingValues(horizontal=TvLookRP286.margin,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+    LazyRow(Modifier.fillMaxWidth().height(cell*1.5f+16.dp).focusProperties {
+        onEnter={if(!entered && titles.isNotEmpty()) runCatching {first.requestFocus()}}
+    }.smoothHorizontalDpad(),state=list,contentPadding=PaddingValues(horizontal=TvLookRP286.margin,vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
         itemsIndexed(titles,key={_,it->it.cloudId}) {i,item->
-            TvPosterRP287(item,Modifier.width(cell).then(homeReturnFocus("$key:${item.cloudId}")).then(if(i==waiting) Modifier.focusRequester(arrived) else Modifier),
-                state.progress[item.cloudId]?.percent,onHold={state.titleActions(item)},onFocused={onFocused(item)}) {state.launch {state.open(item)}}
+            TvPosterRP287(item,Modifier.width(cell).then(if(i==waiting) Modifier.focusRequester(arrived) else if(i==0) Modifier.focusRequester(first) else Modifier),
+                state.progress[item.cloudId]?.percent,onHold={state.titleActions(item)},onFocused={entered=true;onFocused(item)}) {state.launch {state.open(item)}}
         }
         if(titles.isEmpty() && loading) items(7) {Box(Modifier.width(cell).fillMaxHeight().background(Color.White.copy(alpha=.07f),RoundedCornerShape(14.dp)))}
         if(loadMore!=null) item(key="load-more") {

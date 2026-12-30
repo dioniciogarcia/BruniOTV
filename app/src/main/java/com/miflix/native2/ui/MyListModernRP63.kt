@@ -94,14 +94,12 @@ internal fun ModernMyListScreenRP63(state:AppState,onBack:()->Unit) {
     val grid=rememberLazyGridState()
     LaunchedEffect(owner,order,filterSignature) {grid.scrollToItem(0)}
     if(TvSkinRP287.on && !gridMode) {
-        BrowseReturnScope("mylist:$owner") {
-            TvMyListRP287(state,owner,TvListStateRP287(rows.first,rows.second,visible,ids.size,state.myListLoading,state.myListMessage,state.favoritesSyncMessageRP164,
+        TvMyListRP287(state,owner,TvListStateRP287(rows.first,rows.second,visible,ids.size,state.myListLoading,state.myListMessage,state.favoritesSyncMessageRP164,
                 if(ids.isEmpty()) tr("Guarda tus próximos favoritos aquí.","Save your next favorites here.") else tr("No hay títulos con estos filtros.","No titles match these filters."),
                 nextSeries.takeIf {seriesMore},nextMovies.takeIf {movieMore}),order,
                 listOf("last_added" to tr("Recientes","Newest added"),"oldest" to tr("Más antiguos","Oldest added"),"alphabetical" to "A–Z"),{order=it},prefs!=null && filtered.size!=titles.size,
                 if(state.localExtras.enabled("filters")) {{filters=true}} else null,
-                onTrakt={state.launch {state.traktImport();state.refreshFavoritesRP164()}},onRefresh={state.launch {state.refreshFavoritesRP164()}},onRetry={state.launch {state.loadMyListPage(owner,requested)}})
-        }
+                onTrakt={state.launch {state.traktImport();state.refreshFavoritesRP164()}},onRefresh={state.launch {state.refreshFavoritesRP164()}},onRetry={state.launch {state.loadMyListPage(owner,requested)}},filterSignature=filterSignature)
         return
     }
     BrowseReturnScope("mylist:$owner:$order") {

@@ -31,11 +31,11 @@ internal val LocalTvFocusMemoryRP163=staticCompositionLocalOf<TvFocusMemoryRP163
 
 /** Lives inside the existing navigation SaveableStateProvider, isolated by account/profile/screen. */
 @Composable
-internal fun TvFocusScopeRP163(enabled:Boolean,content:@Composable ()->Unit) {
+internal fun TvFocusScopeRP163(enabled:Boolean,restoreOnEntry:Boolean=true,content:@Composable ()->Unit) {
     if(!enabled) {content();return}
     var saved by rememberSaveable {mutableStateOf<String?>(null)}
     val window=LocalWindowInfo.current
-    val memory=remember(window) {TvFocusMemoryRP163(window,saved) {saved=it}}
+    val memory=remember(window) {TvFocusMemoryRP163(window,saved.takeIf {restoreOnEntry}) {saved=it}}
     val windowFocused=window.isWindowFocused
     LaunchedEffect(windowFocused) {
         if(!windowFocused) {memory.policy.windowLost();return@LaunchedEffect}
