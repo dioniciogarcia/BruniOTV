@@ -55,7 +55,9 @@ internal enum class CastLinkRP291 {IDLE,SCANNING,CONNECTING,CONNECTED,UNAVAILABL
     val title:String,val poster:String?=null,val year:String="",val runtimeMinutes:Int=0,val genre:String="",
     val season:Int=0,val episode:Int=0,val episodeTitle:String="",val quality:List<String> = emptyList(),
     val positionMs:Long=0,val durationMs:Long=0,val seekable:Boolean=true,val paused:Boolean=false,val buffering:Boolean=false,
-    val volume:Float?=null,val audio:List<CastTrackRP291> = emptyList(),val subtitles:List<CastTrackRP291> = emptyList(),val hasNext:Boolean=false)
+    val volume:Float?=null,val audio:List<CastTrackRP291> = emptyList(),val subtitles:List<CastTrackRP291> = emptyList(),val hasNext:Boolean=false,
+    /** [choices]: Audio and Subtitles stay on screen even before the receiver lists anything. [links]: the same title with other audio. */
+    val choices:Boolean=false,val links:List<CastTrackRP291> = emptyList(),val searching:Boolean=false,val audioLabel:String="",val audioNote:String="")
 
 internal interface CastActionsRP291 {
     fun scan()
@@ -248,14 +250,23 @@ private fun MobilePortraitRP291() {
 internal fun MobileCastControllerPageRP291(ui:CastUiRP291,media:CastMediaRP291,actions:CastActionsRP291,tablet:Boolean,devices:()->Unit,close:()->Unit) {
     var menu by remember {mutableStateOf("")}
     val live=CastFormatRP291.live(ui.link)
-    if(menu=="audio") MobileSheetRP274("Audio",{menu=""}) {media.audio.forEach {track->MobileChoiceRP279(track.label,track.detail,track.selected) {menu="";actions.audio(track.id)}}}
+    if(menu=="audio") MobileSheetRP274("Audio",{menu=""}) {
+        if(media.audio.isEmpty() && media.choices) MobileChoiceRP279(media.audioLabel.ifBlank {tr("Audio del video","Audio in the video")},tr("Sonando ahora","Playing now"),true) {menu=""}
+        media.audio.forEach {track->MobileChoiceRP279(track.label,track.detail,track.selected) {menu="";actions.audio(track.id)}}
+        if(media.links.isNotEmpty()) {
+            MobileDividerRP278()
+            MobileNoteRP276(tr("Otros enlaces · siguen en el mismo minuto","Other links · continue at the same minute"),Modifier.padding(horizontal=20.dp))
+            media.links.forEach {track->MobileChoiceRP279(track.label,track.detail) {menu="";actions.audio(track.id)}}
+        } else if(media.searching) MobileNoteRP276(tr("Buscando otros idiomas…","Looking for other languages…"),Modifier.padding(horizontal=20.dp))
+        if(media.audio.isEmpty() && media.audioNote.isNotBlank()) MobileNoteRP276(media.audioNote,Modifier.padding(horizontal=20.dp))
+    }
     if(menu=="subtitles") MobileSheetRP274(tr("Subtítulos","Subtitles"),{menu=""}) {
         MobileChoiceRP279(tr("Desactivados","Off"),selected=media.subtitles.none {it.selected}) {menu="";actions.subtitles(null)}
         media.subtitles.forEach {track->MobileChoiceRP279(track.label,track.detail,track.selected) {menu="";actions.subtitles(track.id)}}
+        if(media.subtitles.isEmpty() && media.choices) MobileNoteRP276(if(media.searching) tr("Buscando subtítulos…","Looking for subtitles…") else tr("No encontramos subtítulos para este título.","No subtitles found for this title."),Modifier.padding(horizontal=20.dp))
     }
     BoxWithConstraints(Modifier.fillMaxSize().background(MobileLookRP274.ground).pointerInput(Unit) {detectTapGestures {}}) {
-        MobileAmbientRP274(media.poster)
-        val room=maxHeight
+        MobileAmbientRP274(media.poster,always=true)
         val scale=LocalDensity.current.fontScale.coerceAtLeast(1f)
         val across=tablet && maxWidth>maxHeight
         val words:@Composable (TextAlign)->Unit={align->CastWordsRP291(media,align,tablet)}
@@ -275,12 +286,17 @@ internal fun MobileCastControllerPageRP291(ui:CastUiRP291,media:CastMediaRP291,a
             if(across) Row(Modifier.weight(1f).fillMaxWidth().padding(horizontal=60.dp).padding(bottom=28.dp),horizontalArrangement=Arrangement.spacedBy(64.dp,Alignment.CenterHorizontally),verticalAlignment=Alignment.CenterVertically) {
                 CastPosterRP291(media,Modifier.heightIn(max=620.dp).fillMaxHeight(.94f))
                 Column(Modifier.widthIn(max=560.dp).weight(1f,fill=false).verticalScroll(rememberScrollState())) {words(TextAlign.Start);controls()}
-            } else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).wrapContentWidth().widthIn(max=560.dp).padding(horizontal=24.dp).padding(bottom=16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                // The poster takes what the controls leave, so nothing scrolls on a normal phone.
-                val left=room-(if(tablet) 500.dp else 470.dp)*scale-(if(media.season>0) 24.dp else 0.dp)-(if(media.quality.isNotEmpty()) 34.dp else 0.dp)-(if(media.volume!=null) 48.dp else 0.dp)
-                CastPosterRP291(media,Modifier.padding(top=8.dp).height(left.coerceIn(150.dp,if(tablet) 620.dp else 430.dp)))
-                Spacer(Modifier.height(20.dp))
-                words(TextAlign.Center);controls()
+            } else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.TopCenter) {
+                // The poster takes exactly what the words and controls leave, so nothing scrolls on a normal phone.
+                val room=maxHeight
+                val density=LocalDensity.current
+                var below by remember {mutableStateOf<Dp?>(null)}
+                val left=room-(below ?: ((if(tablet) 400.dp else 380.dp)*scale))-46.dp
+                Column(Modifier.widthIn(max=560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=24.dp).padding(bottom=16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                    CastPosterRP291(media,Modifier.padding(top=8.dp).height(left.coerceIn(150.dp,if(tablet) 620.dp else 430.dp)))
+                    Spacer(Modifier.height(20.dp))
+                    Column(Modifier.fillMaxWidth().onSizeChanged {below=with(density) {it.height.toDp()}},horizontalAlignment=Alignment.CenterHorizontally) {words(TextAlign.Center);controls()}
+                }
             }
         }
     }
@@ -343,10 +359,11 @@ private fun CastControlsRP291(ui:CastUiRP291,media:CastMediaRP291,actions:CastAc
             MobileSlideRP291(value,tr("Volumen","Volume"),"${(value*100).toInt()}%",live,Modifier.weight(1f),{drag=it}) {drag=it;actions.volume(it)}
         }}
         Row(dim.fillMaxWidth().padding(top=6.dp)) {
-            if(media.audio.isNotEmpty()) CastActionRP291("audio","Audio",media.audio.firstOrNull {it.selected}?.label,live) {menu("audio")}
-            if(media.subtitles.isNotEmpty()) CastActionRP291("cc",tr("Subtítulos","Subtitles"),media.subtitles.firstOrNull {it.selected}?.label ?: tr("Desactivados","Off"),live) {menu("subtitles")}
+            if(media.audio.isNotEmpty() || media.choices) CastActionRP291("audio","Audio",media.audio.firstOrNull {it.selected}?.label ?: media.audioLabel,live) {menu("audio")}
+            if(media.subtitles.isNotEmpty() || media.choices) CastActionRP291("cc",tr("Subtítulos","Subtitles"),media.subtitles.firstOrNull {it.selected}?.label ?: tr("Desactivados","Off"),live) {menu("subtitles")}
             if(media.hasNext) CastActionRP291("skip",tr("Siguiente","Next"),tr("Episodio","Episode"),live) {actions.next()}
         }
+        if(ui.message.isNotBlank()) Text(ui.message,color=MobileLookRP274.ink,fontSize=13.sp,lineHeight=18.sp,textAlign=TextAlign.Center,maxLines=3,overflow=TextOverflow.Ellipsis,modifier=Modifier.fillMaxWidth().padding(vertical=4.dp).semantics {liveRegion=LiveRegionMode.Polite})
         Box(Modifier.padding(top=10.dp)) {MobilePairRP278 {
             if(live) MobilePillRP274(tr("Ver aquí","Watch here"),Modifier.semantics {contentDescription=if(tablet) tr("Continuar en esta tableta","Continue on this tablet") else tr("Continuar en este celular","Continue on this phone")},if(tablet) "tablet" else "phone",primary=false) {actions.transfer()}
             else ui.device?.let {device->MobilePillRP274(tr("Reconectar","Reconnect"),icon="refresh",enabled=ui.link!=CastLinkRP291.CONNECTING) {actions.connect(device)}}
@@ -371,7 +388,8 @@ internal fun MobileSlideRP291(value:Float,label:String,spoken:String,enabled:Boo
     var held by remember {mutableStateOf(false)}
     val move by rememberUpdatedState(moving)
     val finish by rememberUpdatedState(done)
-    val tint=MobileLookRP274.progress
+    // The remote is its own window with its own look, whatever theme the pages behind it use.
+    val tint=Color(0xFF5B8DFF)
     val share=value.coerceIn(0f,1f)
     fun at(x:Float)=(x/width.coerceAtLeast(1)).coerceIn(0f,1f)
     Canvas(modifier.fillMaxWidth().height(40.dp).onSizeChanged {width=it.width}

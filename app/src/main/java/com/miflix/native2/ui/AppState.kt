@@ -1979,6 +1979,24 @@ class AppState(context: Context) {
         }
     }
 
+    /** Other links of what is being cast, from the same list the picker shows. */
+    internal suspend fun castLinksRP312(req:PlayerRequest):List<StreamChoice> {
+        if(req.live || OfflineModeRP291.active(this)) return emptyList()
+        val imdb=details?.takeIf {it.summary.cloudId==req.item.cloudId}?.imdbId ?: tmdb.details(req.item).imdbId ?: return emptyList()
+        return resolveCachedSourcesRP90(req.item,imdb,req.season,req.episode)
+    }
+    internal suspend fun castLinkRP312(choice:StreamChoice,stillValid:()->Boolean):StreamChoice? {
+        val owner=session?.userId
+        val profile=activeProfile.id
+        fun valid()=stillValid() && session?.userId==owner && activeProfile.id==profile && !OfflineModeRP291.active(this)
+        if(!valid()) return null
+        val ready=if(choice.nativeSource==null) choice else {
+            if(!nativeStore.enabled(owner)) return null
+            nativeSources.materialize(choice,nativeStore.token(owner),::valid)
+        }
+        return ready.takeIf {valid() && CastAudioPolicyRP310.direct(it)}
+    }
+
     private suspend fun resolveCachedSourcesRP90(item: MediaSummary,imdb: String,season: Int,episode: Int,
         onBatch:(suspend (List<StreamChoice>)->Unit)?=null,onOutcome:((SourceLookupResultRP258<StreamChoice>)->Unit)?=null,onEarly:((SourceLookup)->Unit)?=null):List<StreamChoice> {
         val key=playbackCacheKey(item,imdb,season,episode)

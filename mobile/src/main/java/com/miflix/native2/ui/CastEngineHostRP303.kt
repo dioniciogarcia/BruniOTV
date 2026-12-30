@@ -16,6 +16,8 @@ import java.util.concurrent.Executors
 
 private val castWorkerRP303 by lazy {Executors.newSingleThreadExecutor()}
 private const val SCAN_MS=16000L
+/** Own numbering, far from the ids a receiver gives to tracks it finds itself. */
+private const val TEXT_TRACKS=5001L
 
 @Composable
 internal fun CastEngineHostRP303(state:AppState) {
@@ -60,6 +62,17 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
     private var receiver:Receiver267?=null
     private var inFlight:String?=null
     private var closed=false
+    // RP312: what the Audio and Subtitles buttons offer while a title plays on the TV.
+    private var texts:CastTextServerRP312?=null
+    private var subtitles=emptyList<com.miflix.native2.model.SubtitleChoice>()
+    private var loadedTexts=emptyList<String>()
+    private var links=emptyList<Pair<com.miflix.native2.model.StreamChoice,CastTrackRP291>>()
+    private var rowsFound=emptyList<com.miflix.native2.model.StreamChoice>()
+    /** Standing notice of the current title; short notices give way to it. */
+    private var notice=""
+    private var findJob:Job?=null
+    private var trackJob:Job?=null
+    private var changing=false
     private val router get()=MediaRouter.getInstance(context)
     private fun allowed()=!closed && !OfflineModeRP291.active(state) && state.watchParty==null && !state.kidsMode
     private fun message(text:String) {ui.value=ui.value.copy(message=text)}
@@ -228,20 +241,10 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
                         localNative.command("seek_to",at.toString())
                     }
                 } else if(currentClient!=null) {
-                    val metadata=MediaMetadata(if(req.season>0) MediaMetadata.MEDIA_TYPE_TV_SHOW else MediaMetadata.MEDIA_TYPE_MOVIE).apply {
-                        putString(MediaMetadata.KEY_TITLE,req.item.title)
-                    }
-                    val texts=req.stream.subtitles.filter {it.url.substringBefore('?').endsWith(".vtt",true) && it.url.startsWith("https://")}.take(20)
-                    val tracks=texts.mapIndexed {i,t->MediaTrack.Builder((i+1).toLong(),MediaTrack.TYPE_TEXT).setContentId(t.url).setContentType("text/vtt").setName(t.label).setLanguage(t.lang).setSubtype(MediaTrack.SUBTYPE_SUBTITLES).build()}
-                    val info=MediaInfo.Builder(req.stream.url).setContentType(mime(req)).setMetadata(metadata)
-                        .setStreamType(if(req.live) MediaInfo.STREAM_TYPE_LIVE else MediaInfo.STREAM_TYPE_BUFFERED)
-                        .setMediaTracks(tracks).build()
-                    val data=MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(true).setCurrentTime(at.coerceAtLeast(0))
-                    val result=CompletableDeferred<Boolean>()
-                    currentClient.load(data.build()).setResultCallback {result.complete(it.status.isSuccess)}
-                    check(result.await())
-                    while(currentClient.mediaInfo?.contentId!=req.stream.url ||
-                        currentClient.playerState !in setOf(MediaStatus.PLAYER_STATE_PLAYING,MediaStatus.PLAYER_STATE_BUFFERING,MediaStatus.PLAYER_STATE_PAUSED)) delay(200)
+                    find(req)
+                    // Usually ready already; a slow search never holds the video back.
+                    withTimeoutOrNull(2500L) {while(subtitles.isEmpty() && findJob?.isActive==true) delay(100)}
+                    loadGoogle(currentClient,req,at)
                 } else if(dlna!=null) {
                     dlna.play(req.stream.url,at,0)
                     while(dlna.status303().state !in setOf("PLAYING","TRANSITIONING","PAUSED_PLAYBACK")) delay(700)
@@ -252,17 +255,23 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
             active=req;loadedId=req.playbackId;localOfferId=null;localPosition=null;blocked=null
             val detail=state.details?.takeIf {it.summary.cloudId==req.item.cloudId}
             media.value=CastMediaRP291(req.item.title,req.item.poster,req.item.year,detail?.runtimeMinutes ?: 0,detail?.genres?.firstOrNull().orEmpty(),
-                req.season,req.episode,positionMs=at.coerceAtLeast(0),seekable=!req.live,buffering=true,
+                req.season,req.episode,state.episodes.firstOrNull {it.season==req.season && it.episode==req.episode}?.takeUnless {state.hideEpisodeSpoilersRP20(req.item,it)}?.title.orEmpty(),
+                CastOffersRP312.badges(req.stream),positionMs=at.coerceAtLeast(0),seekable=!req.live,buffering=true,
+                choices=!req.live && currentClient!=null && native==null,audioLabel=CastOffersRP312.audioLabel(req.stream),
+                audioNote=if(req.live || native!=null || currentClient==null) "" else tr("Este receptor no permite cambiar entre las pistas dentro del archivo. Para verlas todas, abre BruniO TV en el televisor y transmite a BruniO TV.","This receiver cannot switch between the tracks inside the file. To choose any of them, open BruniO TV on the TV and cast to BruniO TV."),
                 hasNext=req.item.type=="series" && state.episodes.any {it.season>req.season || it.season==req.season && it.episode>req.episode})
             state.abortPlaybackLoading()
             state.miniPlayer=false
             state.screen=req.returnScreen ?: if(req.live) Screen.LIVE_TV else Screen.DETAILS
+            notice=warning
             publish(CastLinkRP291.CONNECTED,device,warning)
+            offer()
             watch(req)
+            if(currentClient!=null && native==null) CastOffersRP312.automatic(subtitles,state.subtitleLanguage).takeIf {it>=0 && subtitles[it].url in loadedTexts}?.let {pickText(CastOffersRP312.TEXT+it)}
         } catch(e:CancellationException) {
             throw e
         } catch(_:Exception) {
-            blocked=req.playbackId
+            blocked=req.playbackId;findJob?.cancel()
             message(tr("La TV no aceptó esta fuente. Reproduciendo en este dispositivo.","The TV did not accept this source. Playing on this device."))
             val current=client()
             if(current?.mediaInfo?.contentId==req.stream.url) runCatching {current.stop()}
@@ -273,11 +282,124 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
             }
         } finally {inFlight=null}
     }
+    private fun offer() {
+        val now=media.value ?: return
+        if(now.choices) media.value=now.copy(links=links.map {it.second},searching=findJob?.isActive==true)
+    }
+    /** Subtitles and other links are looked up side by side; either may arrive after the video started. */
+    private fun find(req:PlayerRequest) {
+        findJob?.cancel();subtitles=CastOffersRP312.texts(req.stream.subtitles);links=emptyList();loadedTexts=emptyList()
+        if(req.live) return
+        findJob=scope.launch {
+            supervisorScope {
+                launch {
+                    val found=try {state.playbackSubtitles(req)} catch(e:CancellationException) {throw e} catch(_:Exception) {emptyList()}
+                    CastOffersRP312.texts(found).takeIf {it.isNotEmpty()}?.let {subtitles=it}
+                }
+                launch {
+                    val rows=try {state.castLinksRP312(req)} catch(e:CancellationException) {throw e} catch(_:Exception) {emptyList()}
+                    rowsFound=rows;links=CastOffersRP312.links(rows,active?.takeIf {it.playbackId==req.playbackId}?.stream ?: req.stream);offer()
+                }
+            }
+        }.also {job->job.invokeOnCompletion {scope.launch {if(findJob===job) offer()}}}
+    }
+    private fun trackId(url:String)=loadedTexts.indexOf(url).takeIf {it>=0}?.let {TEXT_TRACKS+it}
+    private suspend fun loadGoogle(remote:RemoteMediaClient,req:PlayerRequest,at:Long,text:String?=null,play:Boolean=true) {
+        val metadata=MediaMetadata(if(req.season>0) MediaMetadata.MEDIA_TYPE_TV_SHOW else MediaMetadata.MEDIA_TYPE_MOVIE).apply {
+            putString(MediaMetadata.KEY_TITLE,req.item.title)
+        }
+        val server=if(req.live || subtitles.isEmpty()) null else texts ?: withContext(Dispatchers.IO) {CastTextServerRP312.open(context)}?.also {texts=it}
+        val offered=if(server==null) emptyList() else subtitles
+        loadedTexts=offered.map {it.url}
+        val tracks=offered.mapIndexed {i,t->MediaTrack.Builder(TEXT_TRACKS+i,MediaTrack.TYPE_TEXT).setContentId(server!!.link(t.url)).setContentType("text/vtt")
+            .setName(t.label.ifBlank {t.lang}).setLanguage(t.lang.ifBlank {"und"}).setSubtype(MediaTrack.SUBTYPE_SUBTITLES).build()}
+        val style=TextTrackStyle().apply {
+            foregroundColor=state.subtitleColor or 0xFF000000.toInt();backgroundColor=android.graphics.Color.TRANSPARENT
+            edgeType=TextTrackStyle.EDGE_TYPE_OUTLINE;edgeColor=android.graphics.Color.BLACK;fontScale=state.subtitleScale
+        }
+        val info=MediaInfo.Builder(req.stream.url).setContentType(mime(req)).setMetadata(metadata)
+            .setStreamType(if(req.live) MediaInfo.STREAM_TYPE_LIVE else MediaInfo.STREAM_TYPE_BUFFERED)
+            .setMediaTracks(tracks).setTextTrackStyle(style).build()
+        val data=MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(play).setCurrentTime(at.coerceAtLeast(0))
+        text?.let(::trackId)?.let {data.setActiveTrackIds(longArrayOf(it))}
+        val result=CompletableDeferred<Boolean>()
+        remote.load(data.build()).setResultCallback {result.complete(it.status.isSuccess)}
+        check(result.await())
+        while(remote.mediaInfo?.contentId!=req.stream.url ||
+            remote.playerState !in setOf(MediaStatus.PLAYER_STATE_PLAYING,MediaStatus.PLAYER_STATE_BUFFERING,MediaStatus.PLAYER_STATE_PAUSED)) delay(200)
+    }
+    private fun shownText():String? = client()?.mediaStatus?.activeTrackIds?.toList()?.firstNotNullOfOrNull {loadedTexts.getOrNull((it-TEXT_TRACKS).toInt())}
+    /** Fetches the text on the phone first, so a broken subtitle is reported instead of silently showing nothing. */
+    private fun pickText(id:String) {
+        val req=active ?: return;val remote=client() ?: return
+        val choice=subtitles.getOrNull(id.removePrefix(CastOffersRP312.TEXT).toIntOrNull() ?: -1) ?: return
+        if(changing) return
+        trackJob?.cancel()
+        trackJob=scope.launch {
+            try {
+                message(tr("Cargando subtítulos…","Loading subtitles…"))
+                val server=texts ?: withContext(Dispatchers.IO) {CastTextServerRP312.open(context)}?.also {texts=it}
+                    ?: run {message(tr("Conecta el celular a la misma red Wi-Fi que la TV para usar subtítulos.","Connect this device to the same Wi-Fi as the TV to use subtitles."));return@launch}
+                if(!server.ready(choice.url)) {
+                    val vtt=com.miflix.native2.player.fetchSubtitleTextRP206(choice.url)?.let {withContext(Dispatchers.Default) {CastTextRP312.webVtt(it)}}
+                    if(vtt==null) {message(tr("No se pudo abrir este subtítulo. Prueba otro.","This subtitle could not be opened. Try another."));return@launch}
+                    server.put(choice.url,vtt)
+                }
+                if(active?.playbackId!=req.playbackId) return@launch
+                val track=trackId(choice.url)
+                if(track!=null) {
+                    val done=CompletableDeferred<Boolean>()
+                    remote.setActiveMediaTracks((keptTracks(remote,MediaTrack.TYPE_TEXT)+track).toLongArray()).setResultCallback {done.complete(it.status.isSuccess)}
+                    check(withTimeoutOrNull(8000L) {done.await()}==true)
+                } else {
+                    // Found after the video started: the receiver only learns new tracks by loading again, at the same minute.
+                    changing=true
+                    withTimeout(30000L) {loadGoogle(remote,req,remote.approximateStreamPosition,choice.url,media.value?.paused!=true)}
+                }
+                message(notice)
+            } catch(e:TimeoutCancellationException) {message(tr("La TV no respondió. Inténtalo de nuevo.","The TV did not respond. Try again."))}
+            catch(e:CancellationException) {throw e}
+            catch(_:Exception) {message(tr("La TV no aceptó este subtítulo. Prueba otro.","The TV did not accept this subtitle. Try another."))}
+            finally {changing=false}
+        }
+    }
+    private fun keptTracks(remote:RemoteMediaClient,type:Int):List<Long> {
+        val on=remote.mediaStatus?.activeTrackIds?.toSet().orEmpty()
+        return remote.mediaInfo?.mediaTracks.orEmpty().filter {it.type!=type && it.id in on}.map {it.id}
+    }
+    /** Another link of the same title, usually in another language. The previous one comes back if the TV refuses it. */
+    private fun pickLink(id:String) {
+        val req=active ?: return;val remote=client() ?: return
+        val choice=links.firstOrNull {it.second.id==id}?.first ?: return
+        if(changing) return
+        trackJob?.cancel();changing=true
+        trackJob=scope.launch {
+            val at=media.value?.positionMs ?: req.resumeMs;val text=shownText();val play=media.value?.paused!=true
+            var tried=false
+            try {
+                message(tr("Cambiando el audio…","Changing the audio…"))
+                val next=withTimeout(45000L) {
+                    val stream=checkNotNull(state.castLinkRP312(choice) {allowed() && active?.playbackId==req.playbackId})
+                    req.copy(stream=stream,resumeMs=at).also {tried=true;loadGoogle(remote,it,at,text,play)}
+                }
+                active=next
+                if(state.playerRequest?.playbackId==req.playbackId) state.playerRequest=next
+                media.value=media.value?.copy(quality=CastOffersRP312.badges(next.stream),audioLabel=CastOffersRP312.audioLabel(next.stream),audio=emptyList())
+                links=CastOffersRP312.links(rowsFound,next.stream);offer()
+                notice="";message("");changing=false;watch(next)
+            } catch(e:Exception) {
+                if(e is CancellationException && e !is TimeoutCancellationException) throw e
+                if(tried) try {withTimeout(30000L) {loadGoogle(remote,req,at,text,play)}} catch(x:TimeoutCancellationException) {} catch(x:CancellationException) {throw x} catch(_:Exception) {}
+                message(tr("La TV no aceptó ese enlace. Sigue el anterior.","The TV did not accept that link. Back to the previous one."))
+            } finally {changing=false}
+        }
+    }
     private fun watch(req:PlayerRequest) {
         watchJob?.cancel()
         watchJob=scope.launch {
             var failed=0;var lastSave=0L
             while(isActive && allowed() && active?.playbackId==req.playbackId) {
+                if(changing) {delay(500);continue}
                 val before=media.value ?: break
                 try {
                     val remote=client()
@@ -294,20 +416,28 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
                         val status=remote.mediaStatus
                         val ids=status?.activeTrackIds?.toSet().orEmpty()
                         val tracks=remote.mediaInfo?.mediaTracks.orEmpty()
-                        fun list(type:Int)=tracks.filter {it.type==type}.map {t->CastTrackRP291(t.id.toString(),t.name ?: t.language.orEmpty(),t.language.orEmpty(),t.id in ids)}
+                        fun list(type:Int)=tracks.filter {it.type==type && it.id !in TEXT_TRACKS until TEXT_TRACKS+100}.map {t->
+                            val language=t.language?.takeIf {it.isNotBlank() && it!="und"}?.let(CastOffersRP312::language).orEmpty()
+                            CastTrackRP291(t.id.toString(),t.name?.takeIf {it.isNotBlank()} ?: language.ifBlank {tr("Pista ","Track ")+t.id},if(t.name.isNullOrBlank()) "" else language,t.id in ids)}
+                        val shown=shownText()
+                        val found=if(req.live) emptyList() else subtitles.mapIndexed {i,s->CastTrackRP291(CastOffersRP312.TEXT+i,CastOffersRP312.language(s.lang.ifBlank {s.label}),s.label.takeUnless {it.equals(s.lang,true)}.orEmpty(),s.url==shown)}
                         val player=remote.playerState
                         check(remote.mediaInfo?.contentId==req.stream.url)
                         before.copy(positionMs=remote.approximateStreamPosition.coerceAtLeast(0),durationMs=remote.streamDuration.coerceAtLeast(0),
                             paused=player==MediaStatus.PLAYER_STATE_PAUSED || player==MediaStatus.PLAYER_STATE_IDLE,
                             buffering=player==MediaStatus.PLAYER_STATE_BUFFERING,seekable=!req.live && remote.streamDuration>0,
-                            audio=list(MediaTrack.TYPE_AUDIO),subtitles=list(MediaTrack.TYPE_TEXT))
+                            runtimeMinutes=if(before.runtimeMinutes==0 && !req.live && remote.streamDuration>0) (remote.streamDuration/60000L).toInt() else before.runtimeMinutes,
+                            volume=session?.let {s->runCatching {s.volume.toFloat().coerceIn(0f,1f)}.getOrNull()},
+                            audio=list(MediaTrack.TYPE_AUDIO),subtitles=list(MediaTrack.TYPE_TEXT)+found)
                     } else if(dlna!=null) {
                         val now=dlna.status303()
                         if(!now.uri.isNullOrBlank() && now.uri!=req.stream.url) error("Receiver changed media")
                         before.copy(positionMs=now.position ?: before.positionMs,durationMs=now.duration ?: before.durationMs,
                             buffering=now.state=="TRANSITIONING",paused=now.state in setOf("PAUSED_PLAYBACK","STOPPED"),seekable=!req.live && (now.duration ?: 0)>0)
                     } else error("Disconnected")
-                    failed=0;media.value=fresh
+                    // A change of audio that began meanwhile owns the screen until it ends.
+                    if(changing) continue
+                    failed=0;media.value=fresh.copy(links=media.value?.links.orEmpty(),searching=media.value?.searching==true)
                     val now=android.os.SystemClock.elapsedRealtime()
                     if(now-lastSave>=15000L && fresh.durationMs>0) {state.updateProgress(req,fresh.positionMs,fresh.durationMs);lastSave=now}
                 } catch(e:CancellationException) {throw e} catch(_:Exception) {
@@ -320,6 +450,8 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
     private fun saveProgress() {val req=active ?: return;val value=media.value ?: return;if(value.durationMs>0) state.updateProgress(req,value.positionMs,value.durationMs)}
     private suspend fun stopCurrent() {
         watchJob?.cancel();watchJob=null;saveProgress()
+        findJob?.cancel();trackJob?.cancel();changing=false;subtitles=emptyList();links=emptyList();loadedTexts=emptyList()
+        texts?.close();texts=null
         val oldSession=session;val oldReceiver=receiver;val oldNative=native;val oldReq=active
         ready=null;loadedId=null;session=null;receiver=null;native=null;active=null;media.value=null
         if(oldNative!=null && oldReq!=null) try {withTimeoutOrNull(5000L) {if(matchesNative(oldReq,oldNative.status())) oldNative.command("home")}} catch(e:CancellationException) {throw e} catch(_:Exception) {}
@@ -363,8 +495,8 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
             remote.setActiveMediaTracks((other+listOfNotNull(chosen)).toLongArray())
         }
     }
-    override fun audio(id:String)=selectTrack(MediaTrack.TYPE_AUDIO,id)
-    override fun subtitles(id:String?)=selectTrack(MediaTrack.TYPE_TEXT,id)
+    override fun audio(id:String) {if(id.startsWith(CastOffersRP312.LINK)) pickLink(id) else selectTrack(MediaTrack.TYPE_AUDIO,id)}
+    override fun subtitles(id:String?) {if(id?.startsWith(CastOffersRP312.TEXT)==true && native==null) pickText(id) else {if(!changing && trackJob?.isActive==true) {trackJob?.cancel();message(notice)};selectTrack(MediaTrack.TYPE_TEXT,id)}}
     override fun next() {
         val req=active ?: return
         if(!allowed() || ready==null) return
@@ -380,7 +512,7 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
         }
     }
     fun close() {
-        closed=true;stopScan();connectJob?.cancel();watchJob?.cancel()
+        closed=true;stopScan();connectJob?.cancel();watchJob?.cancel();findJob?.cancel();trackJob?.cancel();texts?.close();texts=null
         runCatching {if(session!=null) cast?.sessionManager?.endCurrentSession(true)}
         val old=receiver
         if(old!=null) scope.launch {runCatching {old.stop303()}}

@@ -78,9 +78,9 @@ internal suspend fun openTrailerRP274(state:AppState,context:android.content.Con
 
 /** Ambient color: a tiny decode stretched over the page. Works on every supported Android version. */
 @Composable
-internal fun MobileAmbientRP274(artwork:String?) {
-    // A Theme Studio theme draws its own background behind the page.
-    if(ThemeRuntimeRP177.id.isNotBlank()) return
+internal fun MobileAmbientRP274(artwork:String?,always:Boolean=false) {
+    // A Theme Studio theme draws its own background behind the page. A window of its own has nothing behind it: [always].
+    if(!always && ThemeRuntimeRP177.id.isNotBlank()) return
     val context=LocalContext.current
     Box(Modifier.fillMaxSize().background(MobileLookRP274.ground)) {
         if(artwork!=null) AsyncImage(remember(artwork) {ImageRequest.Builder(context).data(artwork).size(16,24).build()},null,
