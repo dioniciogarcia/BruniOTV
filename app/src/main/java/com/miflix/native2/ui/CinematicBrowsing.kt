@@ -28,6 +28,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.itemsIndexed as gridItemsIndexed
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -262,12 +265,13 @@ internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:
     var phoneKeyboardRP136 by remember(owner) {mutableStateOf(false)}
     var cursor by rememberSaveable(owner) {mutableIntStateOf(query.length)}
     var results by remember(owner,state.interfaceLanguage,state.kidsMode) {mutableStateOf<List<MediaSummary>>(emptyList())}
+    var resultsFor by remember(owner,state.interfaceLanguage,state.kidsMode) {mutableStateOf("")}
     var searching by remember {mutableStateOf(false)}
     var searchError by remember {mutableStateOf(false)}
     var voiceAlternativesRP81 by remember(owner) {mutableStateOf<List<String>>(emptyList())}
     var voiceOwnerRP81 by remember(owner) {mutableStateOf<String?>(null)}
     val keyboardFocus=remember {FocusRequester()}
-    val resultsFocus=remember {FocusRequester()}
+    val firstResultFocus=remember {FocusRequester()}
     BackHandler(onBack=onBack)
     fun apply(edit: SearchTextEditor.Edit) {query=edit.text;cursor=edit.cursor;if(!aiMode && !initialAi) {state.searchQuery=query;normalQueryRP160=query}}
     LaunchedEffect(state.remoteSearchRP167) {state.remoteSearchRP167?.let {entry->aiMode=false;query=entry.second;cursor=query.length;normalQueryRP160=query;state.searchQuery=query;state.remoteSearchRP167=null}}
@@ -325,7 +329,7 @@ internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:
     LaunchedEffect(query,state.interfaceLanguage,owner,aiMode,state.kidsMode) {
         val term=query.trim()
         searchError=false
-        results=emptyList()
+        results=emptyList();resultsFor=term
         if(aiMode || term.length<2) {results=emptyList();searching=false;return@LaunchedEffect}
         searching=true
         try {
@@ -342,7 +346,35 @@ internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:
     val suggestions=(if(state.kidsMode) state.kidsMovies+state.kidsSeries else state.seasonalItems+state.trending+state.movies+state.series).distinctBy {it.cloudId}.take(30)
     val tv=TvSkinRP287.on && !easySearchRP80 && !state.easyModeRP79
     var kind by rememberSaveable(owner) {mutableStateOf("")}
-    val display=(if(query.isBlank()) suggestions else results).let {rows->if(tv && kind.isNotBlank()) rows.filter {it.type==kind} else rows}
+    val term=query.trim()
+    val display=(if(term.isBlank()) suggestions else if(resultsFor==term) results else emptyList()).let {rows->if(tv && kind.isNotBlank()) rows.filter {it.type==kind} else rows}
+    // A new query/filter owns a new viewport; do not restore an offset from older results.
+    val grid=remember(owner,term,kind,aiMode,state.interfaceLanguage,state.kidsMode) {LazyGridState()}
+    var enterResults by remember(grid) {mutableIntStateOf(0)}
+    var resultsFocused by remember(grid) {mutableStateOf(false)}
+    LaunchedEffect(grid,display.firstOrNull()?.cloudId) {
+        if(display.isNotEmpty() && !resultsFocused) grid.scrollToItem(0)
+    }
+    LaunchedEffect(grid,enterResults) {
+        if(enterResults==0 || display.isEmpty() || aiMode) return@LaunchedEffect
+        grid.scrollToItem(0)
+        // The first poster may be off-screen until the lazy grid has laid out the top row.
+        repeat(8) {
+            withFrameNanos {}
+            if(runCatching {firstResultFocus.requestFocus()}.getOrDefault(false)) return@LaunchedEffect
+        }
+    }
+    val rightEdge=Modifier.onPreviewKeyEvent {event->
+        if(aiMode || event.nativeKeyEvent.keyCode!=android.view.KeyEvent.KEYCODE_DPAD_RIGHT) false
+        else {
+            if(event.type==KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount==0 && display.isNotEmpty()) enterResults++
+            // Keep the keyboard selected while a new query has no results yet.
+            true
+        }
+    }
+    val resultEntry=Modifier.focusProperties {
+        onEnter={if(display.isNotEmpty() && grid.firstVisibleItemIndex==0) runCatching {firstResultFocus.requestFocus()}}
+    }.onFocusChanged {resultsFocused=it.hasFocus}.focusGroup()
     AppShell(state,Screen.SEARCH,{state.screen=it}) {
         Column(Modifier.fillMaxSize().onPreviewKeyEvent {event ->
             // Hardware keyboards still work without a second text field.
@@ -367,19 +399,19 @@ internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:
                             // The code takes the place of the letters, so all of it is on screen.
                             if(!phoneKeyboardRP136) "abcdefghijklmnopqrstuvwxyz1234567890".chunked(6).forEachIndexed {row,letters->
                                 Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                                    letters.forEachIndexed {col,letter->SearchKey(letter.toString(),Modifier.weight(1f).then(if(row==0 && col==0) Modifier.focusRequester(keyboardFocus) else Modifier)) {insert(letter.toString())}}
+                                    letters.forEachIndexed {col,letter->SearchKey(letter.toString(),Modifier.weight(1f).then(if(row==0 && col==0) Modifier.focusRequester(keyboardFocus) else Modifier).then(if(col==letters.lastIndex) rightEdge else Modifier)) {insert(letter.toString())}}
                                 }
                             }
                             Row(horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                                 SearchKey(tr("Espacio","Space"),Modifier.weight(1f)) {insert(" ")}
-                                SearchKey(tr("Borrar letra · Mantén 3 s para borrar todo","Delete letter · Hold 3s to clear all"),Modifier.weight(1f),keyIcon="backspace",onClearRP160={state.assistantQueryRP156=null;replace("")}) {apply(SearchTextEditor.backspace(query,cursor))}
+                                SearchKey(tr("Borrar letra · Mantén 3 s para borrar todo","Delete letter · Hold 3s to clear all"),Modifier.weight(1f).then(rightEdge),keyIcon="backspace",onClearRP160={state.assistantQueryRP156=null;replace("")}) {apply(SearchTextEditor.backspace(query,cursor))}
                             }
                             Row(Modifier.padding(top=4.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                                 SearchKey(tr("Voz","Voice"),Modifier.weight(1f),pillRP287="mic") {dictate()}
                                 if(state.assistantEnabledRP155 && !state.kidsMode && !easySearchRP80) SearchKey(tr("Asistente","Assistant"),Modifier.weight(1.4f),selected=aiMode,pillRP287="spark") {
                                     if(aiMode) leaveAssistantRP160() else {normalQueryRP160=query;aiMode=true}
                                 }
-                                SearchKey(tr("Celular","Phone"),Modifier.weight(1.2f),selected=phoneKeyboardRP136,pillRP287="qr") {phoneKeyboardRP136=!phoneKeyboardRP136}
+                                SearchKey(tr("Celular","Phone"),Modifier.weight(1.2f).then(rightEdge),selected=phoneKeyboardRP136,pillRP287="qr") {phoneKeyboardRP136=!phoneKeyboardRP136}
                             }
                         }
                     } else
@@ -388,7 +420,7 @@ internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:
                             Text(query.ifBlank {tr("Escribe o dicta tu búsqueda","Type or dictate your search")},color=if(query.isBlank()) Muted else Color.White,fontSize=14.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                 SearchKey(tr("Voz","Voice"),Modifier.weight(1f),microphone=true) {dictate()}
-                                SearchKey("QR",Modifier.weight(1f)) {phoneKeyboardRP136=!phoneKeyboardRP136}
+                                SearchKey("QR",Modifier.weight(1f).then(rightEdge)) {phoneKeyboardRP136=!phoneKeyboardRP136}
                             }
                             if(state.assistantEnabledRP155 && !state.kidsMode && !easySearchRP80) {
                                 SearchKey(tr("✦ Asistente","✦ Assistant"),Modifier.fillMaxWidth(),selected=aiMode) {
@@ -398,12 +430,12 @@ internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:
                             SearchPhoneKeyboardRP136(state,phoneKeyboardRP136,{replace(it)})
                             Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                 SearchKey(tr("Espacio","Space"),Modifier.weight(1f),keyIcon="space") {insert(" ")}
-                                SearchKey(tr("Borrar letra · Mantén 3 s para borrar todo","Delete letter · Hold 3s to clear all"),Modifier.weight(1f),keyIcon="backspace",onClearRP160={state.assistantQueryRP156=null;replace("")}) {apply(SearchTextEditor.backspace(query,cursor))}
+                                SearchKey(tr("Borrar letra · Mantén 3 s para borrar todo","Delete letter · Hold 3s to clear all"),Modifier.weight(1f).then(rightEdge),keyIcon="backspace",onClearRP160={state.assistantQueryRP156=null;replace("")}) {apply(SearchTextEditor.backspace(query,cursor))}
                             }
                             "abcdefghijklmnopqrstuvwxyz1234567890".chunked(6).forEachIndexed { row,letters ->
                                 Row(horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                                     letters.forEachIndexed { col,letter -> SearchKey(letter.toString(),Modifier.weight(1f)
-                                        .then(if(row==0 && col==0) Modifier.focusRequester(keyboardFocus) else Modifier)) {insert(letter.toString())} }
+                                        .then(if(row==0 && col==0) Modifier.focusRequester(keyboardFocus) else Modifier).then(if(col==letters.lastIndex) rightEdge else Modifier)) {insert(letter.toString())} }
                                 }
                             }
                         }
@@ -423,12 +455,12 @@ internal fun CinematicSearchScreen(state: AppState,onBack: () -> Unit,initialAi:
                     if(!searching && !searchError && query.isNotBlank() && display.isEmpty()) Text(if(query.trim().length<2) tr("Escribe al menos 2 caracteres","Type at least 2 characters") else tr("Prueba otro título.","Try another title."),color=Muted,fontSize=14.sp)
                     Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) {
                     if(searching && display.isEmpty()) SearchSpinnerRP116()
-                    if(tv) LazyVerticalGrid(GridCells.Fixed(5),modifier=Modifier.fillMaxSize().focusRequester(resultsFocus).focusGroup().tvFadeRP287(),
+                    if(tv) LazyVerticalGrid(GridCells.Fixed(5),modifier=Modifier.fillMaxSize().then(resultEntry).tvFadeRP287(),state=grid,
                         horizontalArrangement=Arrangement.spacedBy(14.dp),verticalArrangement=Arrangement.spacedBy(16.dp),contentPadding=PaddingValues(start=8.dp,end=8.dp,top=10.dp,bottom=56.dp)) {
-                        gridItems(display,key={it.cloudId}) {item -> TvPosterRP287(item) {state.rememberSearch(query);state.launch {state.open(item)}} }
-                    } else LazyVerticalGrid(GridCells.Adaptive(142.dp),modifier=Modifier.fillMaxSize().focusRequester(resultsFocus).focusGroup(),
+                        gridItemsIndexed(display,key={_,item->item.cloudId}) {index,item -> TvPosterRP287(item,if(index==0) Modifier.focusRequester(firstResultFocus) else Modifier) {state.rememberSearch(query);state.launch {state.open(item)}} }
+                    } else LazyVerticalGrid(GridCells.Adaptive(142.dp),modifier=Modifier.fillMaxSize().then(resultEntry),state=grid,
                         horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(top=4.dp,bottom=32.dp)) {
-                        gridItems(display,key={it.cloudId}) {item -> MediaCard(item,compact=true,allowContextMenu=!state.easyModeRP79) {state.rememberSearch(query);state.launch {state.open(item)}} }
+                        gridItemsIndexed(display,key={_,item->item.cloudId}) {index,item -> MediaCard(item,modifier=if(index==0) Modifier.focusRequester(firstResultFocus) else Modifier,compact=true,allowContextMenu=!state.easyModeRP79) {state.rememberSearch(query);state.launch {state.open(item)}} }
                     }
                     }
                 }
