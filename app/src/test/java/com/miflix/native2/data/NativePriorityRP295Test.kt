@@ -21,6 +21,7 @@ class NativePriorityRP295Test {
     @Test fun nativeIsFirstEvenWhenFallbackHasHigherResolutionAndOtherProviderIsRejected() {
         val ranked=StreamOrdering.sorted(listOf(other,fallback,native),"es",providerOrder=order)
         assertEquals(listOf(native,fallback),ranked)
+        assertEquals(listOf(native,fallback),StreamOrdering.sorted(listOf(other,fallback,native),"es",providerOrder=order,preferHighestQuality=true))
         assertTrue(StreamOrdering.sorted(listOf(other,fallback,native),"es").contains(other))
     }
     @Test fun earlyPlaybackNeverStartsFallbackWhileNativePending() {

@@ -1625,7 +1625,7 @@ class AppState(context: Context) {
         val device=kotlinx.coroutines.withContext(Dispatchers.IO) {DevicePlaybackRP290.capture(appContext)}
         val bandwidth=if(adaptiveSource) androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.getSingletonInstance(appContext).bitrateEstimate else 0L
         val seconds=(details?.takeIf {it.summary.cloudId==item.cloudId}?.runtimeMinutes ?: 0)*60
-        return StreamOrdering.best(device.compatible(streams),audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77,device::penalty)
+        return StreamOrdering.best(device.compatible(streams),audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77,device::penalty,device.preferHighestQuality)
     }
     private suspend fun warmNativeLinkRP292(item:MediaSummary,imdb:String,season:Int,episode:Int,streams:List<StreamChoice>,valid:()->Boolean):Boolean {
         val owner=session?.userId ?: return false
@@ -1759,7 +1759,7 @@ class AppState(context: Context) {
         val progressKey=if(item.type=="series") "${item.cloudId}:s${season}e${episode}" else item.cloudId
         val saved=progress[progressKey] ?: progress[item.cloudId]?.takeIf {item.type!="series" || (it.season==season && it.episode==episode)}
         val position=saved?.position ?: 0L
-        val memory=if(position>0 && !nativePriorityRP295) lastSourceRP16.get(lastSourceKeyRP16(item,season,episode))?.takeIf {
+        val memory=if(position>0 && !nativePriorityRP295 && !DevicePlaybackRP290.regularTv(appContext)) lastSourceRP16.get(lastSourceKeyRP16(item,season,episode))?.takeIf {
             StreamOrdering.nativeAllowedRP77(it,audioLanguage,nativeSpanishOnlyRP77) && StreamFilters.allowed(it,item.type,item.year,streamSizeBytes,item.title) &&
                 runCatching {java.net.URI(it.url).scheme in setOf("http","https")}.getOrDefault(false)
         } else null
@@ -1769,8 +1769,8 @@ class AppState(context: Context) {
         val ascending=nativeSizeAscendingRP77;val spanish=nativeSpanishOnlyRP77
         val device=kotlinx.coroutines.withContext(Dispatchers.IO) {DevicePlaybackRP290.capture(appContext)}
         val choices=kotlinx.coroutines.withContext(Dispatchers.Default) {
-            (memory?.takeIf(device::accepts) ?: StreamOrdering.best(device.compatible(streams),audio,bandwidth,seconds,order,secondary,ascending,spanish,device::penalty)) to
-                StreamOrdering.fallbackCandidates(device.compatible(streams),audio,bandwidth,seconds,order,secondary,ascending,spanish,device::penalty)
+            (memory?.takeIf(device::accepts) ?: StreamOrdering.best(device.compatible(streams),audio,bandwidth,seconds,order,secondary,ascending,spanish,device::penalty,device.preferHighestQuality)) to
+                StreamOrdering.fallbackCandidates(device.compatible(streams),audio,bandwidth,seconds,order,secondary,ascending,spanish,device::penalty,device.preferHighestQuality)
         }
         if(detailsWarmupKeyRP90(item)!=identity || playbackLoading!=null || playerReleaseRP87.hasActive()) return
         val chosen=choices.first ?: return
@@ -2048,7 +2048,10 @@ class AppState(context: Context) {
                     } else {
                         lookup.tv.batches.first {InstantPlayRP287.earlyRows(device.compatible(it),audio).isNotEmpty()}
                         delay(InstantPlayRP287.EARLY_GRACE_MS)
-                        sortPlaybackRowsRP92(InstantPlayRP287.earlyRows(device.compatible(lookup.tv.batches.value),audio),item)
+                        val candidates=sortPlaybackRowsRP92(InstantPlayRP287.earlyRows(device.compatible(lookup.tv.batches.value),audio),item)
+                        // A lower-resolution early direct result must not win just because it arrived first.
+                        // The existing lookup deadline still bounds the wait when no UHD/target match exists.
+                        if(device.preferHighestQuality && candidates.none(device::reachesDisplay)) emptyList() else candidates
                     }
                 }
                 try {
@@ -4669,14 +4672,12 @@ class AppState(context: Context) {
                 if(next<0) throw e
                 index=next
                 trace?.retry()
-                playbackLoading=playbackLoading?.copy(message=sourceRetryMessage(index,rows.size,familyFallback(rows.first())))
+                playbackLoading=playbackLoading?.copy(message="")
             }
         }
     }
     private fun familyFallback(stream:StreamChoice):Boolean =
         LiteEdition.enabled || (easyModeRP79 && MandanguitaTracks.matches(stream))
-    private fun sourceRetryMessage(index: Int,count: Int,silent:Boolean=false): String =
-        if(silent || LiteEdition.enabled) "" else tr("El enlace falló. Probando el siguiente…","Source failed. Trying the next link…")+" (${index+1}/${count})"
     /** Reuses the already loaded list; no add-on search or Supabase read is made here. */
     suspend fun tryNextPlaybackSource(req: PlayerRequest,position: Long,playing: Boolean,forceRP302:Boolean=false): Boolean {
         if(playerRequest?.playbackId!=req.playbackId || req.live || req.instantPlayTrace?.mayRetry(android.os.SystemClock.elapsedRealtime())==false) return false
@@ -4702,7 +4703,7 @@ class AppState(context: Context) {
                 resolvePlaybackSources(req.item,remembered.imdb,req.season,req.episode)
             } catch(e:CancellationException) {throw e} catch(_:Exception) {return false}
             if(!stillValid()) return false
-            val ranked=StreamOrdering.fallbackCandidates(device.compatible(fresh),audioLanguage,providerOrder=sourceProviderOrderRP2(),secondaryAudio=secondaryAudioLanguageRP62,nativeSizeAscending=nativeSizeAscendingRP77,nativeSpanishOnly=nativeSpanishOnlyRP77,devicePenalty=device::penalty).filter {it.url!=req.stream.url && it.url!=req.stream.sourceUrl}
+            val ranked=StreamOrdering.fallbackCandidates(device.compatible(fresh),audioLanguage,providerOrder=sourceProviderOrderRP2(),secondaryAudio=secondaryAudioLanguageRP62,nativeSizeAscending=nativeSizeAscendingRP77,nativeSpanishOnly=nativeSpanishOnlyRP77,devicePenalty=device::penalty,preferHighestQuality=device.preferHighestQuality).filter {it.url!=req.stream.url && it.url!=req.stream.sourceUrl}
             val candidates=if(familyFallback(req.stream)) (device.compatible(fresh).filter {MandanguitaTracks.matches(it)}+(if(tryNextLinkRP298) ranked else emptyList())).distinctBy {it.url}.filter {it.url!=req.stream.url} else ranked
             val rows=listOf(req.stream)+candidates
             if(rows.size<2) return false
@@ -4727,7 +4728,7 @@ class AppState(context: Context) {
                     catch(e:CancellationException) {kotlinx.coroutines.currentCoroutineContext().ensureActive();late.tv.batches.value}
                     catch(_:Exception) {late.tv.batches.value}
                     if(!valid()) return false
-                    val extra=StreamOrdering.fallbackCandidates(device.compatible(full),audioLanguage,providerOrder=sourceProviderOrderRP2(),secondaryAudio=secondaryAudioLanguageRP62,nativeSizeAscending=nativeSizeAscendingRP77,nativeSpanishOnly=nativeSpanishOnlyRP77,devicePenalty=device::penalty)
+                    val extra=StreamOrdering.fallbackCandidates(device.compatible(full),audioLanguage,providerOrder=sourceProviderOrderRP2(),secondaryAudio=secondaryAudioLanguageRP62,nativeSizeAscending=nativeSizeAscendingRP77,nativeSpanishOnly=nativeSpanishOnlyRP77,devicePenalty=device::penalty,preferHighestQuality=device.preferHighestQuality)
                     plan.rows=(plan.rows+extra).distinctBy {it.url}
                     plan.budget.extend(plan.rows.size)
                     index=plan.budget.nextIndex()
@@ -4737,7 +4738,7 @@ class AppState(context: Context) {
                 if(!device.accepts(candidate) || candidate.url==req.stream.url || candidate.url==req.stream.sourceUrl) continue
                 req.instantPlayTrace?.retry()
                 beginPlaybackLoading(req.item,req.season,req.episode)
-                playbackLoading=playbackLoading?.copy(message=sourceRetryMessage(index,plan.rows.size,familyFallback(plan.rows.first())))
+                playbackLoading=playbackLoading?.copy(message="")
                 val resolved=try {
                     if(candidate.nativeSource==null) candidate else withTimeoutOrNull(InstantPlayRP287.NATIVE_PREPARE_MS) {
                         nativeSources.materialize(candidate,nativeStore.token(plan.owner),::valid)
@@ -4801,7 +4802,7 @@ class AppState(context: Context) {
         val memoryKeyRP16=lastSourceKeyRP16(item,season,episode)
         val progressKeyRP16=if(item.type=="series") "${item.cloudId}:s${season}e${episode}" else item.cloudId
         val targetProgressRP16=progress[progressKeyRP16] ?: progress[item.cloudId]?.takeIf {item.type!="series" || (it.season==season && it.episode==episode)}
-        val rememberedRP16=if(!LiteEdition.enabled && !nativePriorityRP295 && selectedStream==null && watchParty==null && (resumeOverride ?: targetProgressRP16?.position ?: 0L)>0L)
+        val rememberedRP16=if(!device.preferHighestQuality && !LiteEdition.enabled && !nativePriorityRP295 && selectedStream==null && watchParty==null && (resumeOverride ?: targetProgressRP16?.position ?: 0L)>0L)
             lastSourceRP16.get(memoryKeyRP16)?.takeIf {device.accepts(it) && StreamOrdering.nativeAllowedRP77(it,audioLanguage,nativeSpanishOnlyRP77) && StreamFilters.allowed(it,item.type,item.year,streamSizeBytes,item.title) &&
                 runCatching {java.net.URI(it.url).scheme in setOf("http","https")}.getOrDefault(false)} else null
         val instant=InstantPlayRP287.enabled(easyModeRP79,LiteEdition.enabled,watchParty!=null,kidsMode)
@@ -4822,7 +4823,15 @@ class AppState(context: Context) {
         val key = if(item.type=="series") "${item.cloudId}:s${season}e${episode}" else item.cloudId
         val requestedPosition=resumeOverride ?: (progress[key] ?: progress[item.cloudId]?.takeIf { season==0 || (it.season==season && it.episode==episode) })?.position ?: 0L
         val expectedPositionRP91=if(selectedStream==null) resumeOverride ?: targetProgressRP16?.position ?: 0L else requestedPosition
+        val knownBestRP316=if(device.preferHighestQuality && selectedStream==null && preparedVideoRP91!=null) {
+            val lookupKey=playbackCacheKey(item,imdb,season,episode)
+            val known=playbackLinkCache.get(lookupKey)?.rows ?: sourceLookups[lookupKey]?.tv?.batches?.value.orEmpty()
+            val bandwidth=if(adaptiveSource) androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.getSingletonInstance(appContext).bitrateEstimate else 0L
+            val seconds=(details?.takeIf {it.summary.cloudId==item.cloudId}?.runtimeMinutes ?: 0)*60
+            StreamOrdering.best(device.compatible(known).filter {it.url !in rejectedWarmRP92},audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77,device::penalty,true)
+        } else null
         val preparedRP91=preparedVideoRP91?.takeIf {entry ->
+            (knownBestRP316==null || knownBestRP316.url==entry.originalUrl || knownBestRP316.url==entry.request.stream.url) &&
             entry.request.item.cloudId==item.cloudId && entry.request.season==season && entry.request.episode==episode &&
             device.accepts(entry.request.stream) && entry.identity==warmIdentityRP91(item,imdb,season,episode) && entry.player.playerError==null && entry.originalUrl !in rejectedWarmRP92 &&
             WarmVideoPolicyRP91.fresh(android.os.SystemClock.elapsedRealtime()-entry.createdAt,entry.request.resumeMs,expectedPositionRP91) &&
@@ -4871,13 +4880,13 @@ class AppState(context: Context) {
             val seconds=(details?.takeIf {it.summary.cloudId==item.cloudId}?.runtimeMinutes ?: 0)*60
             val devicePenalty:(StreamChoice)->Int=if(selectedStream==null) device::penalty else { _ -> 0 }
             if(!valid()) return@run
-            val chosen = preparedRP91?.request?.stream ?: rememberedRP16?.takeIf {it.url !in rejectedWarmRP92} ?: selectedStream?.takeIf {it in streams} ?: (if(LiteEdition.enabled) streams.minWithOrNull(compareBy<StreamChoice> {device.penalty(it)}.thenBy {LitePlaybackPolicy.qualityRank(StreamOrdering.quality(it))}) else StreamOrdering.best(streams,audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77,devicePenalty))
+            val chosen = preparedRP91?.request?.stream ?: rememberedRP16?.takeIf {it.url !in rejectedWarmRP92} ?: selectedStream?.takeIf {it in streams} ?: (if(LiteEdition.enabled) streams.minWithOrNull(compareBy<StreamChoice> {device.penalty(it)}.thenBy {LitePlaybackPolicy.qualityRank(StreamOrdering.quality(it))}) else StreamOrdering.best(streams,audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77,devicePenalty,device.preferHighestQuality && selectedStream==null))
                 ?: throw IllegalStateException(if(streamRepo.hasTorrentOnlyResults())
                     tr("Estos complementos solo devolvieron torrents. Se necesitan enlaces directos HTTP/HTTPS.","These add-ons only returned torrents. Direct HTTP/HTTPS links are required.")
                     else tr("No se encontraron enlaces reproducibles","No playable sources found"))
             val automaticFallback=(tryNextLinkRP298 || familyFallback(chosen)) && watchParty==null
             var retryRows=if(automaticFallback) {
-                val ranked=StreamOrdering.fallbackCandidates(streams,audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77,devicePenalty)
+                val ranked=StreamOrdering.fallbackCandidates(streams,audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77,devicePenalty,device.preferHighestQuality && selectedStream==null)
                 val candidates=(when {
                     LiteEdition.enabled -> streams.sortedWith(compareBy<StreamChoice> {device.penalty(it)}.thenBy {LitePlaybackPolicy.qualityRank(StreamOrdering.quality(it))})
                     familyFallback(chosen) -> streams.filter {MandanguitaTracks.matches(it)}+(if(tryNextLinkRP298) ranked else emptyList())
@@ -4896,7 +4905,7 @@ class AppState(context: Context) {
                 if(!nativePriorityRP295 || pending==null || !valid()) throw e
                 val full=withTimeoutOrNull(InstantPlayRP287.LATE_FALLBACK_WAIT_MS) {pending.result.await()}?.rows ?: pending.tv.batches.value
                 val attempted=retryRows.map {it.url}.toSet()
-                val alternative=StreamOrdering.fallbackCandidates(device.compatible(full),audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77,devicePenalty)
+                val alternative=StreamOrdering.fallbackCandidates(device.compatible(full),audioLanguage,bandwidth,seconds,sourceProviderOrderRP2(),secondaryAudioLanguageRP62,nativeSizeAscendingRP77,nativeSpanishOnlyRP77,devicePenalty,device.preferHighestQuality && selectedStream==null)
                     .filter {it.url !in attempted && MandanguitaTracks.matches(it)}
                 if(alternative.isEmpty() || !valid()) throw e
                 retryRows=alternative;lateLookup=null

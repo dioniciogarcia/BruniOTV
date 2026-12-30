@@ -22,6 +22,28 @@ class DevicePlaybackRP290Test {
         assertEquals(es,StreamOrdering.best(listOf(en,es)))
         assertTrue(device.penalty(es)>device.penalty(en))
     }
+    @Test fun tvSelectsHighestSupportedResolutionAcrossProviders() {
+        val device=DevicePlaybackRP290(2160,mapOf("video/avc" to 2160,"video/hevc" to 2160,"video/av01" to 0),false,preferHighestQuality=true)
+        val hd=row("hd","1080p H264 English").copy(addonName="first")
+        val uhd=row("uhd","2160p HEVC English").copy(addonName="second")
+        val unsupported=row("av1","2160p AV1 English").copy(addonName="first")
+        val rows=listOf(hd,unsupported,uhd)
+        val order=listOf("first","second")
+        assertEquals(uhd,StreamOrdering.best(rows,"en",providerOrder=order,devicePenalty=device::penalty,preferHighestQuality=true))
+        assertEquals(hd,StreamOrdering.best(rows,"en",providerOrder=order,devicePenalty=device::penalty))
+        assertEquals(hd,StreamOrdering.best(rows,"en",providerOrder=order,devicePenalty=device.copy(height=1080)::penalty,preferHighestQuality=true))
+        assertTrue(device.reachesDisplay(uhd))
+        assertFalse(device.reachesDisplay(hd))
+        assertFalse(device.reachesDisplay(unsupported))
+    }
+    @Test fun tvQualityStillHonorsAudioAndCompatibility() {
+        val device=DevicePlaybackRP290(2160,mapOf("video/hevc" to 2160,"video/dolby-vision" to 0),false,setOf(2),preferHighestQuality=true)
+        val hd=row("hd","1080p HEVC Latino")
+        val uhd=row("uhd","2160p HEVC English")
+        val unsupported=row("dv","2160p HEVC Dolby Vision P5 Latino")
+        assertEquals(listOf(hd,uhd),device.compatible(listOf(hd,uhd,unsupported)))
+        assertEquals(hd,StreamOrdering.best(device.compatible(listOf(hd,uhd,unsupported)),"es",devicePenalty=device::penalty,preferHighestQuality=true))
+    }
     @Test fun startupIsNotCountedAsRebuffering() {
         val trace=InstantPlayTraceRP287(100)
         trace.bufferState(200,true)

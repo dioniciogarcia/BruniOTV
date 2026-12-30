@@ -1859,6 +1859,10 @@ internal fun playbackSetupRP92(context:android.content.Context,prefs:PlaybackPre
     val audio=if(strictSpanish) audioCodes("es") else (audioCodes(prefs.audio)+audioCodes(prefs.secondary)+
         if(prefs.secondary.isBlank() && com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(prefs.audio)) listOf("en") else emptyList()).distinct()
     val tracks=TrackSelectionParameters.Builder(context).setPreferredAudioLanguages(*audio.toTypedArray())
+    if(tvVod && com.miflix.native2.data.DevicePlaybackRP290.regularTv(context)) {
+        val height=com.miflix.native2.data.DevicePlaybackRP290.displayHeight(context,true)
+        tracks.setViewportSize(height*16/9,height,true)
+    }
     if(tvVod && com.miflix.native2.player.hasHeadphoneOutput(context)) tracks.setMaxAudioChannelCount(2)
     if(text!=null) tracks.setPreferredTextLanguage(normalizeMediaLanguage(text))
     if(!strictSpanish) saved?.optString("audio")?.takeIf {it.isNotBlank()}?.let {tracks.setPreferredAudioLanguage(it)}
