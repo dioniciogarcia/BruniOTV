@@ -4715,7 +4715,7 @@ class AppState(context: Context) {
         // Never treat a cached episode-only search as the result for a different video release.
         val targeted=lookupEpisodeSubtitles(req.item,imdb,req.season,req.episode,stream,subtitleLanguage)
         val fallback=if(generic?.isCompleted==true) generic.await() else emptyList()
-        return (req.stream.subtitles+targeted+fallback).distinctBy {it.url}
+        return subtitleRepo.prioritize(targeted+req.stream.subtitles+fallback,subtitleLanguage)
     }
     private suspend fun lookupEpisodeSubtitles(item: MediaSummary, imdb: String, season: Int, episode: Int,
         stream: StreamChoice?, preferredLanguage: String): List<SubtitleChoice> {

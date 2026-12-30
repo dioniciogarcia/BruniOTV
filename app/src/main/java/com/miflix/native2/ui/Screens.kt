@@ -2444,7 +2444,8 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         fun hasPreferred()=player.currentTracks.groups.any {g->g.type==C.TRACK_TYPE_TEXT &&
             (0 until g.length).any {i->g.isTrackSupported(i) && com.miflix.native2.data.StreamLanguagePriority.languageMatches(g.getTrackFormat(i).language.orEmpty(),language)}}
         if(hasPreferred() || player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) return@LaunchedEffect
-        val choices=try {state.playbackSubtitles(request,includeHash=false)} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {emptyList()}
+        // Hash the selected file only after the first frame, without delaying Instant Play.
+        val choices=try {state.playbackSubtitles(request,includeHash=true)} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {emptyList()}
         if(state.playerRequest?.playbackId!=request.playbackId || state.subtitleLanguage!=language || hasPreferred() ||
             playerMenu!=null || player.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) return@LaunchedEffect
         val match=choices.firstOrNull {com.miflix.native2.data.StreamLanguagePriority.languageMatches(it.lang,language) &&

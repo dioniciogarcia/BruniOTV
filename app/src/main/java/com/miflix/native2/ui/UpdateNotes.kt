@@ -648,7 +648,10 @@ internal object UpdateNotes {
     private val rp306Changes=listOf(
         "RP306: Mi lista empieza desde el primer título y mantiene fijos los filtros, las tarjetas y la información al navegar." to "RP306: My List starts at the first title and keeps filters, posters and title information in fixed positions while navigating."
     )
-    val changes=rp306Changes+rp305Changes+rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
+    private val rp307Changes=listOf(
+        "RP307: subtítulos priorizados por hash y tipo de edición, incluso dentro de temporadas completas; coincidencia por archivo en segundo plano tras el primer fotograma." to "RP307: subtitles ranked by file hash and release type, including season packs; file matching in the background after the first frame."
+    )
+    val changes=rp307Changes+rp306Changes+rp305Changes+rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
         "RP298: Las fuentes nativas ahora se llaman BruniO + TorBox. Con TorBox activo, BruniO prueba siempre el siguiente enlace si uno falla." to
             "RP298: Native sources are now called BruniO + TorBox. With TorBox on, BruniO always tries the next link if one fails.",
         "RP297: TorBox explica por qué no hay enlaces y permite mostrar todos los idiomas." to

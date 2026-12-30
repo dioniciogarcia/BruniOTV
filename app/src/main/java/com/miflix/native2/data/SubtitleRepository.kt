@@ -22,6 +22,12 @@ class SubtitleRepository(
         stream: StreamChoice? = null,
         preferredLanguage:String=""
     ): List<SubtitleChoice> {
+        // Query both existing providers concurrently when we have a specific video file.
+        if(stream!=null) return coroutineScope {
+            val primary=async {resolveFrom(v3BaseUrl,"OpenSubtitles v3",imdbId,type,season,episode,stream)}
+            val fallback=async {resolveFrom(officialFallbackBaseUrl,"OpenSubtitles official fallback",imdbId,type,season,episode,stream)}
+            prioritize(primary.await()+fallback.await(),normalizeLang(preferredLanguage).takeUnless {it=="off"}.orEmpty())
+        }
         val primary = resolveFrom(v3BaseUrl, "OpenSubtitles v3", imdbId, type, season, episode, stream)
         val hasEs = primary.any { it.lang == "es" }
         val hasEn = primary.any { it.lang == "en" }
@@ -72,7 +78,8 @@ class SubtitleRepository(
             val x = a.optJSONObject(i) ?: return@mapNotNull null
             val url = x.optString("url").takeIf { it.startsWith("https://") || it.startsWith("http://") } ?: return@mapNotNull null
             val lang = normalizeLang(x.optString("lang"))
-            val release=x.optString("filename").ifBlank {x.optString("release")}.ifBlank {x.optString("releaseName")}
+            val release=x.optString("filename").ifBlank {x.optString("release")}.ifBlank {x.optString("releaseName")}.ifBlank {x.optString("release_name")}
+                .ifBlank {x.optString("name").takeIf {hasEpisodeMarker(it) || SubtitleReleaseRP307.kind(it)!=null}.orEmpty()}
             val remoteHash=x.optString("videoHash").ifBlank {x.optString("moviehash")}
             if(season>0 && episode>0) {
                 if(x.has("season") && x.optInt("season",season)!=season || x.has("episode") && x.optInt("episode",episode)!=episode) return@mapNotNull null
@@ -80,7 +87,7 @@ class SubtitleRepository(
             }
             val hashExact=stream?.videoHash?.let {it.matches(Regex("(?i)[a-f0-9]{16}")) && it.equals(remoteHash,true)}==true
             val nameExact=stream?.filename?.let {it.isNotBlank() && release.isNotBlank() && releaseStem(it)==releaseStem(release)}==true
-            val match=when {hashExact->"hash match";nameExact->"file match";fileQuery->"file search";else->"episode search"}
+            val match=SubtitleReleaseRP307.match(stream,release,remoteHash,hashExact,nameExact,fileQuery)
             val base=x.optString("label").ifBlank {when(lang) {"es"->"Español";"en"->"English";"ko"->"Korean · 한국어";"fr"->"Français";else->x.optString("lang","Subtitle")}}
             val label=listOf(base,release.take(110),match).filter {it.isNotBlank()}.distinct().joinToString(" · ")
             SubtitleChoice(url,lang,label,source="$sourceName · $match")
@@ -88,9 +95,8 @@ class SubtitleRepository(
     }
     private fun releaseStem(name:String)=NativeSourceMatching.normalize(name.substringAfterLast('/').substringAfterLast('\\').replace(Regex("(?i)\\.(mkv|mp4|avi|srt|vtt|ass|ssa)$"),""))
     private fun hasEpisodeMarker(name:String)=Regex("(?i)(?:^|[^a-z0-9])s\\d{1,2}[ ._\\-]*e\\d{1,3}|(?:^|[^a-z0-9])\\d{1,2}x\\d{1,3}").containsMatchIn(name)
-    private fun matchRank(row:SubtitleChoice)=when {row.source.endsWith("hash match")->0;row.source.endsWith("file match")->1;row.source.endsWith("file search")->2;else->3}
-    private fun prioritize(rows: List<SubtitleChoice>,preferred:String): List<SubtitleChoice> = rows
-        .sortedWith(compareBy<SubtitleChoice> { if(preferred.isNotBlank() && StreamLanguagePriority.languageMatches(it.lang,preferred)) -1 else languageRank(it.lang) }.thenBy {matchRank(it)})
+    internal fun prioritize(rows: List<SubtitleChoice>,preferred:String): List<SubtitleChoice> = rows
+        .sortedWith(compareBy<SubtitleChoice> { if(preferred.isNotBlank() && StreamLanguagePriority.languageMatches(it.lang,preferred)) -1 else languageRank(it.lang) }.thenBy {SubtitleReleaseRP307.rank(it.source)})
         .distinctBy { it.url }
 
     private fun normalizeLang(raw: String): String {
