@@ -83,7 +83,7 @@ internal fun MobileFriendsRP133(state:AppState,remote:()->Unit) {
     val split=mobileSplitRP281()
     val gutter=mobileGutterRP281()
     val header:@Composable ()->Unit={
-        val tabs:@Composable (Dp)->Unit={margin->MobileTabsRP277(listOf("Friends" to tr("Amigos","Friends"),"Requests" to tr("Solicitudes","Requests"),"Calendar" to tr("Calendario","Calendar"))+(if(party!=null) listOf("Party" to "Watch Party") else emptyList()),page,margin) {tab=it}}
+        val tabs:@Composable (Dp)->Unit={margin->MobileTabsRP277(listOf("Friends" to tr("Amigos","Friends"),"Requests" to tr("Solicitudes","Requests"),"Calendar" to tr("Calendario","Calendar"))+(if(party!=null) listOf("Party" to "Watch Party") else emptyList()),page,margin) {next->if(next=="Friends" && page!="Friends") state.refreshFriendsTab();tab=next}}
         if(tablet) Box(Modifier.bleedRP281(gutter)) {MobileTabletBarRP281(state,tr("Amigos","Friends"),null,remote,tabs)}
         else Column {
             MobileTopBarRP274(state,title=tr("Amigos","Friends"),remote=remote)

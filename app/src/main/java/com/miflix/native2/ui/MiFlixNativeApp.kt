@@ -196,6 +196,7 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
         }
         ThemeRuntimeRP177.originalPageRP189={com.miflix.native2.data.ThemeScreenPolicyRP189.usesOriginalStyle(state.screen.name)}
         val scoreShortcut=remember(state.activeProfile.id,state.session?.userId,state.screen,state.appForeground) {ScorePinShortcutRP15()}
+        val pipRestoreShortcutRP305=remember(state.playerRequest?.playbackId,state.miniPlayer,state.activeProfile.id) {TvPipShortcutRP305()}
         val navigationState=androidx.compose.runtime.saveable.rememberSaveableStateHolder()
         Box(Modifier.fillMaxSize().then(when(state.screen) {
             Screen.PLAYER,Screen.MULTIVIEW->Modifier.background(Color.Black)
@@ -205,6 +206,14 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
             MenuActivity.touch()
             if(it.nativeKeyEvent.action==android.view.KeyEvent.ACTION_DOWN && it.nativeKeyEvent.keyCode!=android.view.KeyEvent.KEYCODE_BACK) homeExitArmedAt=0L
             val key=it.nativeKeyEvent
+            val canRestore=!mobileRP133 && !guestRP150 && !state.easyModeRP79 && state.miniPlayer && state.playerRequest!=null && state.appForeground &&
+                state.sourceSelection==null && state.contextTitle==null && !state.localCastPairing && !showAssistantRP150 &&
+                state.screen !in setOf(Screen.PLAYER,Screen.MULTIVIEW,Screen.PROFILES,Screen.SETTINGS,Screen.PAIR_DEVICE,Screen.SPLASH)
+            if(canRestore) {
+                if(pipRestoreShortcutRP305.event(key.keyCode==android.view.KeyEvent.KEYCODE_DPAD_DOWN,key.action==android.view.KeyEvent.ACTION_DOWN,key.repeatCount,key.eventTime)) {
+                    scoreShortcut.reset();state.returnToPlayer();return@onPreviewKeyEvent true
+                }
+            } else pipRestoreShortcutRP305.reset()
             val shortcut=state.focusScorePinRP15
             if(shortcut==null) {scoreShortcut.reset();false}
             else if(key.action==android.view.KeyEvent.ACTION_DOWN &&

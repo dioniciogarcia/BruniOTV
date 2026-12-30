@@ -1257,12 +1257,17 @@ class AppState(context: Context) {
     suspend fun refreshFriendsDirectory() {
         retrySocialPresenceEvent()
         val s=profileSocialSession() ?: return
-        refreshFriends()
-        val people=social.activity(s)
-        val invitations=try {social.partyInvitations(s)} catch(e: CancellationException) {throw e} catch(_: Exception) {emptyList()}
-        if(!isCurrentSocialSession(s)) return
-        friendActivity.clear(); friendActivity.addAll(people)
-        partyInvitations.clear();partyInvitations.addAll(invitations)
+        // Update who is watching first; directory metadata and invitations must not delay it.
+        kotlinx.coroutines.supervisorScope {
+            val people=async {social.activity(s)}
+            val directory=async {refreshFriends()}
+            val invitations=async {try {social.partyInvitations(s)} catch(e: CancellationException) {throw e} catch(_: Exception) {emptyList()}}
+            val rows=people.await()
+            if(isCurrentSocialSession(s)) {friendActivity.clear();friendActivity.addAll(rows)}
+            directory.await()
+            val invites=invitations.await()
+            if(isCurrentSocialSession(s)) {partyInvitations.clear();partyInvitations.addAll(invites)}
+        }
     }
     suspend fun refreshSocialActivity() {
         val s=profileSocialSession() ?: return

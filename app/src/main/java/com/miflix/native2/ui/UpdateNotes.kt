@@ -642,7 +642,10 @@ internal object UpdateNotes {
     private val rp304Changes=listOf(
         "RP304: subtítulos buscados por archivo y episodio, ajustes de sincronización por pista y búsqueda adicional del episodio exacto." to "RP304: file- and episode-aware subtitle lookup, track-specific timing and additional exact-episode discovery."
     )
-    val changes=rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
+    private val rp305Changes=listOf(
+        "RP305: Amigos actualiza primero el estado de reproducción al abrirse. En TV, tres pulsaciones rápidas abajo abren o restauran la ventana flotante de películas y series." to "RP305: Friends refreshes playback status first on entry. On TV, three quick down presses open or restore the floating movie/show player."
+    )
+    val changes=rp305Changes+rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
         "RP298: Las fuentes nativas ahora se llaman BruniO + TorBox. Con TorBox activo, BruniO prueba siempre el siguiente enlace si uno falla." to
             "RP298: Native sources are now called BruniO + TorBox. With TorBox on, BruniO always tries the next link if one fails.",
         "RP297: TorBox explica por qué no hay enlaces y permite mostrar todos los idiomas." to

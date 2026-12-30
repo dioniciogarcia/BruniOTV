@@ -86,7 +86,6 @@ internal fun MobileAppRP133(state:AppState,destination:Screen) {
             MobileDockRP274(MobileDockPolicyRP274.screens(state.kidsMode,state.easyModeRP79),MobileDockPolicyRP274.active(destination,state.detailsReturnScreen),
                 Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom+WindowInsetsSides.Horizontal)).padding(bottom=10.dp).mobileDockEnterRP285()) {screen->
                 if(screen==Screen.HOME) state.mobileHomeEntryRP162++
-                if(screen==Screen.FRIENDS) state.refreshFriendsTab()
                 if(screen==Screen.LIVE_TV) state.normalLiveEntryRP85=true
                 state.screen=screen
             }

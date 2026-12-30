@@ -123,7 +123,7 @@ internal fun CompactPlayerControls(
         }
         if(vod) add(TvPlayerItemRP298("speed","speed",tr("Velocidad","Playback speed")) {onMenu("speed")})
         localToolsRP298?.let {open->add(TvPlayerItemRP298("local","clock",tr("Funciones locales","Local features")) {open()})}
-        add(TvPlayerItemRP298("pip","pip",tr("Ventana flotante","Picture in Picture")) {onPip()})
+        add(TvPlayerItemRP298("pip","pip",if(!request.live && !party) tr("Ventana flotante · ↓ ×3","Picture in Picture · ↓ ×3") else tr("Ventana flotante","Picture in Picture")) {onPip()})
         if(vod && request.live) add(TvPlayerItemRP298("grid","split",tr("Hasta 4 canales","Up to 4 channels")) {onMultiView()})
         if(!request.live) add(TvPlayerItemRP298("info","info",tr("Información técnica","Playback info")) {onInfo()})
     }

@@ -2799,8 +2799,9 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         }
     }
 
-    LaunchedEffect(player,state.appForeground,mini) {
-        if(!state.appForeground || mini) parkCurrentPlayback()
+    LaunchedEffect(player,state.appForeground,mini,state.watchParty!=null) {
+        // In-app PiP on TV shares the current decoder. Mobile, rooms and Lite retain parking behavior.
+        if(!state.appForeground || (mini && (mobileRP133 || state.easyModeRP79 || state.watchParty!=null || com.miflix.native2.data.LiteEdition.enabled))) parkCurrentPlayback()
     }
 
     DisposableEffect(player) {onDispose {state.flushCinemaStats()}}
@@ -2958,6 +2959,12 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     LaunchedEffect(ended) {if(ended && com.miflix.native2.data.TorBoxFilesRP298.personal(request.item)) onClose()}
     var postNoticeDismissedRP151 by remember(request.playbackId) {mutableStateOf(false)}
     var exitArmedAt by remember(request.playbackId) { mutableStateOf(0L) }
+    val pipShortcutRP305=remember(request.playbackId,mini) {TvPipShortcutRP305()}
+    fun minimizePlaybackRP305() {
+        if(state.playerRequest?.playbackId!=request.playbackId || mini) return
+        if(mobileRP133 || state.watchParty!=null || state.easyModeRP79 || com.miflix.native2.data.LiteEdition.enabled) parkCurrentPlayback()
+        playerMenu=null;controlsVisible=false;state.miniPlayer=true;state.screen=Screen.HOME
+    }
     fun requestExit() {
         if(mobileRP133 || com.miflix.native2.data.LiteEdition.enabled) {parkCurrentPlayback();onClose();return}
         val now=android.os.SystemClock.elapsedRealtime()
@@ -2985,8 +2992,18 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         if(event.type==KeyEventType.KeyDown) state.localExtras.touch()
         // A menu can receive the release of the key that opened it. A new press never waits for the old one.
         if(event.type==KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount==0) dismissKey=null
-        if(mini || quickReactions || statsOpenRP95) return@onPreviewKeyEvent false
         val code = event.nativeKeyEvent.keyCode
+        val native=event.nativeKeyEvent
+        val pipEligible=!mini && !mobileRP133 && !state.easyModeRP79 && !com.miflix.native2.data.LiteEdition.enabled &&
+            !request.live && state.watchParty==null && firstFrame && !ended && playbackError==null &&
+            !quickReactions && !statsOpenRP95 && !showEpisodes && !showQueue && !showPartyActions && !showAccessRequests && !showMomentComposer &&
+            playerMenu==null && state.sourceSelection==null && !tvEndActionRP257
+        if(pipEligible) {
+            if(pipShortcutRP305.event(code==android.view.KeyEvent.KEYCODE_DPAD_DOWN,native.action==android.view.KeyEvent.ACTION_DOWN,native.repeatCount,native.eventTime)) {
+                minimizePlaybackRP305();return@onPreviewKeyEvent true
+            }
+        } else pipShortcutRP305.reset()
+        if(mini || quickReactions || statsOpenRP95) return@onPreviewKeyEvent false
         if(code!=android.view.KeyEvent.KEYCODE_BACK && event.type==KeyEventType.KeyDown && code !in listOf(android.view.KeyEvent.KEYCODE_DPAD_CENTER,android.view.KeyEvent.KEYCODE_ENTER)) exitArmedAt=0L
         if(headsetControlsRP300 && HeadphoneKeysRP300.handled(code)) {
             if(event.type==KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount==0) {
@@ -3119,12 +3136,9 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         if(mini) {
             Row(Modifier.align(Alignment.BottomCenter).background(tvSurfaceRP287(Color(0xEE171717))).padding(6.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 if(!request.live) FocusButton(if(paused) "▶" else "Ⅱ",horizontalPadding=12.dp) { userPlayback(!player.playWhenReady) }
-                FocusButton(tr("Ampliar","Expand"),horizontalPadding=14.dp) { state.launch {
-                    if(!request.live) { state.open(request.item);if(request.season>1) state.loadSeason(request.season) }
-                    if(state.playerRequest?.playbackId==request.playbackId) {
-                        state.selected=request.item;state.miniPlayer=false;state.screen=Screen.PLAYER;controlsVisible=true;controlInteraction++
-                    }
-                } }
+                FocusButton(tr("Ampliar","Expand"),horizontalPadding=14.dp) {
+                    state.returnToPlayer();controlsVisible=true;controlInteraction++
+                }
                 FocusButton(tr("Cerrar","Close"),horizontalPadding=14.dp) { parkCurrentPlayback();state.miniPlayer=false;state.playerRequest=null }
             }
         } else if(firstFrame || hadPlaybackError || playbackError!=null) {
@@ -3285,7 +3299,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 assistantEnabledRP158=state.assistantEnabledRP155,
                 onAssistantRP158={assistantOpenRP158?.invoke()},
                 onSceneJumpRP158={state.assistantToolRP158=com.miflix.native2.data.AssistantToolRequestRP158(com.miflix.native2.data.AssistantToolRP158.JUMP)},
-                onMoment={momentNotice=false;showMomentComposer=true},onInfo={ playerMenu="info" },onPip={ parkCurrentPlayback();playerMenu=null;controlsVisible=false;state.miniPlayer=true;state.screen=Screen.HOME },
+                onMoment={momentNotice=false;showMomentComposer=true},onInfo={ playerMenu="info" },onPip={ minimizePlaybackRP305() },
                 onScores={state.showLiveScoresRP11=true},
                 onStatsRP95={if(statsAllowedRP95) {playerMenu=null;controlsVisible=false;statsOpenRP95=true}},
                 episodeRP298=episodeInfo,quietRP298=tvPlayerRP298 && playerMenu!=null,
