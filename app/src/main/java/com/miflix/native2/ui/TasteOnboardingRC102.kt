@@ -66,7 +66,7 @@ internal fun TasteOnboardingRC102(state:AppState,close:()->Unit) {
     Dialog(onDismissRequest={skip()},properties=DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
         val first=remember {FocusRequester()}
         LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()}}
-        Column(Modifier.fillMaxSize().consumeOpeningPress().background(Brush.linearGradient(listOf(Color(0xff141426),Color(0xff08090e),Color(0xff111b23)))).padding(horizontal=34.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxSize().consumeOpeningPress().then(if(liteRP307) Modifier.background(Brush.linearGradient(listOf(Color(0xff141426),Color(0xff08090e),Color(0xff111b23)))) else Modifier.background(Bg)).padding(horizontal=34.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                 ProfileAvatar(state.activeProfile,Modifier.size(54.dp))
                 Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {

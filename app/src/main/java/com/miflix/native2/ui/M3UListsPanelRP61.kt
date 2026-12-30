@@ -45,11 +45,9 @@ internal fun M3UListsPanelRP61(state:AppState,close:()->Unit) {
     val revision by CustomChannelsRP45.changesRP48.collectAsState()
     var adding by remember(owner) {mutableStateOf(true)}
     val lists=remember(owner,revision) {M3UListsRP61.lists(context,owner)}
-    PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
-        BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
-            Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .82f else .49f).fillMaxHeight(.94f)
-                .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(18.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text(tr("TV EN VIVO · TUS LISTAS","LIVE TV · YOUR PLAYLISTS"),color=Muted,fontSize=12.sp)
+    BoxRP307(tr("Tus listas","Your playlists"),close,old={body->PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .82f else .49f).fillMaxHeight(.94f)
+                .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(18.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {body()}}}},subtitle=tr("TV en vivo","Live TV")) {
+                if(liteRP307) Text(tr("TV EN VIVO · TUS LISTAS","LIVE TV · YOUR PLAYLISTS"),color=Muted,fontSize=12.sp)
                 if(adding) M3UPairingRP61(state,{},Modifier.weight(1f))
                 else LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     items(lists,key={it.first}) {list ->
@@ -59,11 +57,9 @@ internal fun M3UListsPanelRP61(state:AppState,close:()->Unit) {
                 }
                 Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     FocusButton(if(adding) tr("Mis listas","My playlists") else tr("+ Agregar lista","+ Add playlist")) {adding=!adding}
-                    FocusButton(tr("Cerrar","Close")) {close()}
+                    if(liteRP307) FocusButton(tr("Cerrar","Close")) {close()}
                 }
             }
-        }
-    }
 }
 
 @Composable

@@ -317,19 +317,18 @@ internal fun GeminiSetupRP150(state:AppState,ai:GeminiAssistantRP150,close:()->U
         };qr=created.url;delay(900000);created.close();qr="";status=tr("QR vencido.","QR expired.")}
         catch(e:CancellationException) {throw e} catch(_:Exception) {status=tr("No se pudo abrir el QR local. Revisa la red.","Could not open local QR. Check your network.")}
     }
-    PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
-        LazyColumn(Modifier.fillMaxSize().consumeOpeningPress().background(Color.Black).padding(28.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            item(key="assistant-static-rp150-9") {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {Text(tr("Gemini · Clave de API personal","Gemini · Personal API key"),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f));FocusButton("×",onClick=close)}}
+    BoxRP307(tr("Clave personal de Gemini","Personal Gemini key"),close,old={body->PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {Column {body()}}}) {
+        LazyColumn(if(liteRP307) Modifier.fillMaxSize().consumeOpeningPress().background(Color.Black).padding(28.dp) else Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+            if(liteRP307) item(key="assistant-static-rp150-9") {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {Text(tr("Gemini · Clave de API personal","Gemini · Personal API key"),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f));FocusButton("×",onClick=close)}}
             item(key="assistant-static-rp150-10") {Text(tr("Opcional. Escanea el QR y pega tu propia clave de Google AI Studio. Usa un proyecto del nivel gratuito sin facturación: BruniO no puede convertir una clave de pago en gratuita. La clave se cifra en este dispositivo y no se sincroniza.","Optional. Scan and paste your own Google AI Studio key. Use a Free Tier project without billing: BruniO cannot make a paid key free. The key is encrypted on this device and never synced."),color=Muted,fontSize=15.sp)}
             item(key="assistant-static-rp150-11") {Text(tr("Solo se envía la consulta que escribas. Google puede usar solicitudes del nivel gratuito para mejorar sus productos. Límite local: 20 consultas al día, una cada 20 segundos; las cuotas de Google son independientes.","Only your submitted request is sent. Google may use free-tier requests to improve products. Local cap: 20 requests/day, one per 20 seconds; Google quotas are separate."),color=Muted,fontSize=13.sp)}
             if(qr.isNotBlank()) item(key="assistant-static-rp150-12") {QrCode(qr,190.dp)}
             if(status.isNotBlank()) item(key="assistant-static-rp150-13") {Text(status,color=Color.White)}
             item(key="assistant-static-rp150-14") {FlowRow(horizontalArrangement=Arrangement.spacedBy(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                 FocusButton(tr("Eliminar clave","Remove key")) {alive.set(false);server.getAndSet(null)?.close();qr="";synchronized(ai) {ai.clear()};status=tr("Clave eliminada.","Key removed.")}
-                FocusButton(tr("Cerrar","Close"),onClick=close)
+                if(liteRP307) FocusButton(tr("Cerrar","Close"),onClick=close)
             }}
-        }
-    }
+        }}
 }
 
 @Composable
@@ -353,13 +352,12 @@ private fun AssistantTextQrRP150(state:AppState,received:(String)->Unit,close:()
         };url=created.url;delay(900000);created.close();url="";status=tr("QR vencido.","QR expired.")}
         catch(e:CancellationException) {throw e} catch(_:Exception) {status=tr("No se pudo abrir el QR local. Usa el teclado de TV o Bluetooth.","Could not open local QR. Use the TV keyboard or Bluetooth.")}
     }
-    PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
-        LazyColumn(Modifier.fillMaxSize().consumeOpeningPress().background(Color.Black).padding(30.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            item(key="assistant-static-rp150-15") {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {Text(tr("Escribe o dicta desde tu celular","Type or dictate from your phone"),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f));FocusButton("×",onClick=close)}}
+    BoxRP307(tr("Escribe desde tu celular","Type from your phone"),close,old={body->PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {Column {body()}}}) {
+        LazyColumn(if(liteRP307) Modifier.fillMaxSize().consumeOpeningPress().background(Color.Black).padding(30.dp) else Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+            if(liteRP307) item(key="assistant-static-rp150-15") {Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {Text(tr("Escribe o dicta desde tu celular","Type or dictate from your phone"),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f));FocusButton("×",onClick=close)}}
             item(key="assistant-static-rp150-16") {Text(tr("Escanea el QR. Puedes usar el micrófono del teclado del celular. El texto llegará al campo de Asistente de BruniO; después cierra este panel y pulsa Buscar. No se consulta Gemini mientras escribes.","Scan the QR and use your phone keyboard microphone if desired. Text fills BruniO Assistant; then close this panel and select Find. Typing never calls Gemini."),color=Muted,fontSize=15.sp)}
             if(url.isNotBlank()) item(key="assistant-static-rp150-17") {QrCode(url,190.dp)}
             if(status.isNotBlank()) item(key="assistant-static-rp150-18") {Text(status,color=Muted)}
             item(key="assistant-static-rp150-19") {FocusButton(tr("Listo · volver a mi consulta","Done · back to my request"),onClick=close)}
-        }
-    }
+        }}
 }

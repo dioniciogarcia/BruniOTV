@@ -49,10 +49,8 @@ private fun AddonManagerContentRP126(state:AppState,close:()->Unit) {
             catch(e:CancellationException) {throw e} catch(_:Exception) { }
         }}
     }
-    PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
-        CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides SettingsBringRP138) {
-        Column(Modifier.fillMaxSize().background(Bg).padding(horizontal=34.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+    BoxRP307(tr("Complementos","Add-ons"),close,old={body->PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {CompositionLocalProvider(androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides SettingsBringRP138) {Column(Modifier.fillMaxSize().background(Bg).padding(horizontal=34.dp,vertical=22.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {body()}}}},width=640.dp,subtitle=state.activeProfile.name+" · "+manifests.size+tr(" instalados"," installed")) {
+            if(liteRP307) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(tr("Complementos","Add-ons"),color=Color.White,fontSize=30.sp,fontWeight=FontWeight.Bold)
                     Text(state.activeProfile.name+" · "+manifests.size+tr(" instalados"," installed"),color=Muted,fontSize=14.sp)
@@ -75,7 +73,7 @@ private fun AddonManagerContentRP126(state:AppState,close:()->Unit) {
                 items(manifests,key={it}) {url ->
                     val info=metadata[url]
                     val title=addonTitleRP126(state,url,info)
-                    Row(Modifier.fillMaxWidth().background(GlassActionBrushRP108(false,true),RoundedCornerShape(18.dp)).padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(18.dp)) {
+                    Row((if(liteRP307) Modifier.fillMaxWidth().background(GlassActionBrushRP108(false,true),RoundedCornerShape(18.dp)) else Modifier.fillMaxWidth().background(Color.White.copy(alpha=.06f),RoundedCornerShape(16.dp))).padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(18.dp)) {
                         AddonLogoRP126(info?.logo.orEmpty(),title,Modifier.size(70.dp))
                         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                             Text(title,color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
@@ -88,8 +86,6 @@ private fun AddonManagerContentRP126(state:AppState,close:()->Unit) {
                 }
             }
         }
-        }
-    }
     if(order) AddonPrioritySettingsRP2(state) {order=false}
     if(adding) AddonInstallRP126(state,{adding=false},initialQr=startQr) {info ->metadata[info.url]=info}
     selected?.takeIf {it in manifests}?.let {url ->

@@ -19,6 +19,24 @@ import com.miflix.native2.model.MediaSummary
 fun RatingDialog(state: AppState,item: MediaSummary,close: () -> Unit) {
     var score by remember { mutableStateOf(state.ratings[item.cloudId] ?: 5) }
     var saving by remember { mutableStateOf(false) }
+    if(!liteRP307) {
+        val phone=LocalMobileBrunioRP133.current
+        FrameRP307(tr("Tu puntuación","Your rating"),close,subtitle=item.title,width=420.dp,gap=8.dp,scroll=true) {
+            NoteRP307(tr("Solo para tus recomendaciones en BruniO","Only for your recommendations in BruniO"))
+            CompositionLocalProvider(LocalTvListRP287 provides false) {
+                Column(Modifier.padding(horizontal=if(phone) 20.dp else 14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                    (1..10).toList().chunked(5).forEach {row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        row.forEach {value->FocusButton("$value",modifier=Modifier.weight(1f),primary=score==value,horizontalPadding=6.dp) {score=value}}
+                    }}
+                }
+            }
+            PrimaryRP307(if(saving) tr("Guardando…","Saving…") else tr("Guardar","Save")+" · $score / 10","star") {if(!saving) state.launch {
+                saving=true
+                try {state.socialAction {state.rate(item,score);close()}} finally {saving=false}
+            }}
+        }
+        return
+    }
     PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.width(600.dp).heightIn(max=460.dp).verticalScroll(rememberScrollState()).background(Panel,RoundedCornerShape(22.dp)).padding(28.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
             Text(item.title,color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287, lineHeight=31.sp,maxLines=2)

@@ -73,10 +73,9 @@ private fun WatchedPeopleRP96(label:String,people:List<SocialPerson>,close:()->U
     val closeFocus=remember {FocusRequester()}
     var closeFocused by remember {mutableStateOf(false)}
     LaunchedEffect(Unit) {withFrameNanos {};runCatching {if(people.isEmpty()) closeFocus.requestFocus() else firstFocus.requestFocus()}}
-    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Column(Modifier.widthIn(max=350.dp).fillMaxWidth(.86f).heightIn(max=390.dp)
-            .clip(RoundedCornerShape(22.dp)).background(tvSurfaceRP287(Color(0xF2171717))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+    BoxRP307(label,close,old={body->Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {Column(Modifier.widthIn(max=350.dp).fillMaxWidth(.86f).heightIn(max=390.dp)
+            .clip(RoundedCornerShape(22.dp)).background(tvSurfaceRP287(Color(0xF2171717))).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {body()}}},width=400.dp,subtitle="${people.size} "+tr(if(people.size==1) "amigo" else "amigos",if(people.size==1) "friend" else "friends")) {
+            if(liteRP307) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(label,color=Color.White,fontSize=18.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
                     Text("${people.size} "+tr(if(people.size==1) "amigo" else "amigos",if(people.size==1) "friend" else "friends"),color=Muted,fontSize=12.sp)
@@ -104,7 +103,6 @@ private fun WatchedPeopleRP96(label:String,people:List<SocialPerson>,close:()->U
                 }
             }
         }
-    }
 }
 
 @Composable

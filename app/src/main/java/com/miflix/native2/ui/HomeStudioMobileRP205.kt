@@ -38,12 +38,12 @@ internal fun HomeStudioMobileRP205(state:AppState,close:()->Unit) {
                 Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                     Text("${index+1}. $label",color=Color.White,fontSize=15.sp,fontWeight=FontWeight.Bold)
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        MobileButtonRP133("↑","chevron",Modifier.weight(1f),enabled=index>1 && key!="continue") {
+                        MobileButtonRP133("↑",null,Modifier.weight(1f),enabled=index>1 && key!="continue") {
                             val order=visibleRows.toMutableList()
                             java.util.Collections.swap(order,index,index-1)
                             state.saveHomeRowOrder(order)
                         }
-                        MobileButtonRP133("↓","chevron",Modifier.weight(1f),enabled=key!="continue" && index in 1 until visibleRows.lastIndex) {
+                        MobileButtonRP133("↓",null,Modifier.weight(1f),enabled=key!="continue" && index in 1 until visibleRows.lastIndex) {
                             val order=visibleRows.toMutableList()
                             java.util.Collections.swap(order,index,index+1)
                             state.saveHomeRowOrder(order)

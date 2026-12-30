@@ -34,8 +34,9 @@ internal object MobileNativeSourcePresentation {
     fun native(stream: StreamChoice) = StreamOrdering.nativeRP77(stream) || stream.addonName == ADDON
     fun addons(names: List<String>) = names.distinct().sortedBy { it != ADDON }
 
+    private val tokens = java.util.concurrent.ConcurrentHashMap<String,Regex>()
     private fun token(text: String, pattern: String) =
-        Regex("(?<![a-z0-9])(?:$pattern)(?![a-z0-9])", RegexOption.IGNORE_CASE).containsMatchIn(text)
+        tokens.getOrPut(pattern) { Regex("(?<![a-z0-9])(?:$pattern)(?![a-z0-9])", RegexOption.IGNORE_CASE) }.containsMatchIn(text)
     private val resolutionPattern = Regex("(?i)(?<![a-z0-9])(4320|2160|1440|1080|720|576|480|360)p(?![a-z0-9])")
     private val episodeMarker = Regex("(?i)(?<![a-z0-9])s\\d{1,2}[ ._-]*e\\d{1,3}(?!\\d)|(?<![a-z0-9])\\d{1,2}x\\d{1,3}(?!\\d)")
     private val yearMarker = Regex("(?<!\\d)(?:19|20)\\d{2}(?!\\d)")

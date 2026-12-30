@@ -197,9 +197,8 @@ private fun LegacyLiveScreenRP41(state: AppState) {
     }
     }
     if(showFavorites) FavoriteChannelsDialog(state,{ showFavorites=false;state.openLivePlayer(it) }) { showFavorites=false }
-    if (editManifest) Dialog(onDismissRequest = { editManifest = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    if (editManifest) BoxRP307(tr("Fuente de deportes","Sports source"),{ editManifest = false },old={body->Dialog(onDismissRequest = { editManifest = false }, properties = DialogProperties(usePlatformDefaultWidth = false)) {Column(Modifier.fillMaxWidth().background(Panel).padding(30.dp)) {body()}}},scroll=true) {
         var draft by remember { mutableStateOf(sportsManifest) }
-        Column(Modifier.fillMaxWidth().background(Panel).padding(30.dp)) {
             Text(tr("Pega la URL manifest.json de SportsFree Configure","Paste the manifest.json URL from SportsFree Configure"), color = Color.White)
             NativeTextField(value = draft, onValueChange = { draft = it }, hint = "https://…/manifest.json")
             FocusButton(tr("Guardar","Save")) {
@@ -209,8 +208,8 @@ private fun LegacyLiveScreenRP41(state: AppState) {
             }
             FocusButton(tr("Cancelar","Cancel")) { editManifest = false }
         }
-    }
-    if (sources.isNotEmpty()) Dialog(onDismissRequest = { sources = emptyList() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+    if (sources.isNotEmpty() && !liteRP307) ChannelLinksRP307(sourceChannel?.name.orEmpty(),sources,null,false,"",null,{ sources = emptyList() }) { stream -> sourceChannel?.let { play(it, stream) } }
+    else if (sources.isNotEmpty()) Dialog(onDismissRequest = { sources = emptyList() }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         val first = remember { FocusRequester() }
         LaunchedEffect(Unit) { delay(100); first.requestFocus() }
         Column(Modifier.fillMaxSize().background(Bg).padding(32.dp)) {

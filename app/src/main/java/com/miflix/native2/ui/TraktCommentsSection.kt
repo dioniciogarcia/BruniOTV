@@ -72,15 +72,13 @@ fun TraktCommentsSection(state: AppState, item: MediaSummary,compact: Boolean=fa
         val closeFocus=remember(row.id) { FocusRequester() }
         LaunchedEffect(row.id) { withFrameNanos { };runCatching { closeFocus.requestFocus() } }
         val text=remember(row.id) { row.text.replace(Regex("\\[/?spoiler(?:=[^\\]]*)?\\]",RegexOption.IGNORE_CASE),"") }
-        Dialog(onDismissRequest={ selected=null }) {
-            Column(Modifier.width(650.dp).heightIn(max=570.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text("${row.author} · Trakt",color=Color.White,fontSize=23.sp,fontWeight=tvHeadRP287)
+        BoxRP307("${row.author} · Trakt",{ selected=null },old={body->Dialog(onDismissRequest={ selected=null }) {Column(Modifier.width(650.dp).heightIn(max=570.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {body()}}},width=560.dp) {
+                if(liteRP307) Text("${row.author} · Trakt",color=Color.White,fontSize=23.sp,fontWeight=tvHeadRP287)
                 if(row.spoiler) Text(tr("⚠ Spoiler mostrado","⚠ Spoiler revealed"),color=Muted)
-                FocusButton(tr("Cerrar","Close"),modifier=Modifier.focusRequester(closeFocus)) { selected=null }
+                if(liteRP307) FocusButton(tr("Cerrar","Close"),modifier=Modifier.focusRequester(closeFocus)) { selected=null }
                 LazyColumn(Modifier.weight(1f,false),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     items(text.chunked(600)) { paragraph -> Text(paragraph,color=Color.White,fontSize=18.sp,modifier=Modifier.focusable()) }
                 }
             }
-        }
     }
 }

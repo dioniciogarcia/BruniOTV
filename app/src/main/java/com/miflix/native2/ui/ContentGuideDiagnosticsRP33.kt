@@ -24,9 +24,8 @@ internal fun ContentGuideDiagnosticsRP33() {
     var status by remember {mutableStateOf("")}
     SettingsTileRC103(tr("Comprobar avisos de contenido","Check content warnings"),
         tr("Prueba la fuente desde esta TV y muestra el resultado real.","Test the source from this TV and show the actual result."),"lists") {showing=true}
-    if(showing) PlayerMenuDialog(onDismissRequest={showing=false}) {
-        Column(Modifier.widthIn(max=560.dp).background(tvSurfaceRP287(Color(0xFF101010))).padding(26.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text(tr("Estado de la guía de contenido","Content guide status"),color=Color.White)
+    if(showing) BoxRP307(tr("Estado de la guía de contenido","Content guide status"),{showing=false},old={body->PlayerMenuDialog(onDismissRequest={showing=false}) {Column(Modifier.widthIn(max=560.dp).background(tvSurfaceRP287(Color(0xFF101010))).padding(26.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {body()}}},scroll=true) {
+            if(liteRP307) Text(tr("Estado de la guía de contenido","Content guide status"),color=Color.White)
             Text(tr("Consulta directa, sin usar la caché. Un error no significa que el título no tenga advertencias.","Direct request, bypassing cache. An error does not mean the title has no advisories."),color=Muted)
             fun test(id:String,title:String) {
                 if(busy) return
@@ -49,7 +48,6 @@ internal fun ContentGuideDiagnosticsRP33() {
                     status=tr("Caché borrada. La próxima reproducción consultará la fuente.","Cache cleared. The next playback will request fresh data.")
                 }
             }
-            FocusButton(tr("Cerrar","Close")) {showing=false}
+            if(liteRP307) FocusButton(tr("Cerrar","Close")) {showing=false}
         }
-    }
 }

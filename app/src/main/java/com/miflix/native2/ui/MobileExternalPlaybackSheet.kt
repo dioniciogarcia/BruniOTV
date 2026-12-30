@@ -65,43 +65,39 @@ internal fun MobileExternalPlaybackSheet(state:AppState,item:MediaSummary,reques
         when {
             !confirmed -> {
                 Text(tr("¿Quieres reproducir este contenido en otro reproductor?","Do you want to play this content in an external player?"),color=Color.White)
-                MobileButtonRP133(tr("Continuar","Continue"),"play",Modifier.fillMaxWidth(),selected=true) {confirmed=true}
-                MobileButtonRP133(tr("Cancelar","Cancel"),"close",Modifier.fillMaxWidth(),click=close)
+                MobilePillRP274(tr("Continuar","Continue"),Modifier.fillMaxWidth(),"play") {confirmed=true}
+                MobilePillRP274(tr("Cancelar","Cancel"),Modifier.fillMaxWidth(),"close",primary=false,click=close)
             }
             loading -> Text(tr("Buscando enlaces de reproducción…","Finding streaming links…"),color=Muted)
             failed || rows.isEmpty() -> {
                 Text(if(failed) tr("No se pudieron buscar los enlaces.","Unable to find streaming links.") else tr("No hay enlaces directos compatibles. Las fuentes privadas o que requieren cabeceras no se pueden exportar.","No compatible direct links. Private or header-dependent sources cannot be exported."),color=Muted)
-                MobileButtonRP133(tr("Reintentar","Retry"),"refresh",Modifier.fillMaxWidth()) {retry++}
+                MobilePillRP274(tr("Reintentar","Retry"),Modifier.fillMaxWidth(),"refresh",primary=false) {retry++}
             }
             chosen!=null -> {
                 val stream=chosen!!
                 Text(stream.name,color=Color.White,fontWeight=FontWeight.Bold)
                 Text(tr("El enlace puede caducar o no funcionar en otros dispositivos. Compártelo solo con personas autorizadas.","The link may expire or not work on other devices. Share it only with authorized recipients."),color=Muted,fontSize=13.sp)
-                MobileButtonRP133(tr("Compartir con portada","Share with cover art"),"share",Modifier.fillMaxWidth(),selected=true) {
+                MobilePillRP274(tr("Compartir con portada","Share with cover art"),Modifier.fillMaxWidth(),"share") {
                     if(valid()) {close();sendMobileShareRP140(context,item,stream.url,MobileExternalPlayback.caption(item,target,stream.url,tr("Enlace de reproducción","Streaming link")),subject=item.title)}
                 }
-                MobileButtonRP133(tr("Compartir solo enlace","Share link only"),"link",Modifier.fillMaxWidth()) {
+                MobilePillRP274(tr("Compartir solo enlace","Share link only"),Modifier.fillMaxWidth(),"link",primary=false) {
                     if(valid()) {close();sendMobileShareRP140(context,item,stream.url,caption=stream.url,withCover=false)}
                 }
-                MobileButtonRP133(tr("Copiar enlace","Copy link"),"link",Modifier.fillMaxWidth()) {
+                MobilePillRP274(tr("Copiar enlace","Copy link"),Modifier.fillMaxWidth(),"link",primary=false) {
                     if(valid()) {
                         val clipboard=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         clipboard.setPrimaryClip(ClipData.newPlainText("Streaming link",stream.url))
                         Toast.makeText(context,tr("Enlace copiado","Link copied"),Toast.LENGTH_SHORT).show();close()
                     }
                 }
-                MobileButtonRP133(tr("Elegir otra fuente","Choose another source"),"back",Modifier.fillMaxWidth()) {chosen=null}
+                MobilePillRP274(tr("Elegir otra fuente","Choose another source"),Modifier.fillMaxWidth(),"back",primary=false) {chosen=null}
             }
             else -> {
                 Text(tr("Selecciona una fuente de reproducción.","Choose a playback source."),color=Muted,fontSize=13.sp)
                 LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                     items(rows,key={it.url}) {stream->
-                        Column(Modifier.fillMaxWidth().mobileGlassRP133().padding(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
-                            Text(stream.name,color=Color.White,fontWeight=FontWeight.Bold,maxLines=3)
-                            Text(stream.title,color=Muted,fontSize=12.sp,maxLines=4)
-                            MobileButtonRP133(if(request.externalPlayer) tr("Abrir reproductor","Open player") else tr("Seleccionar","Select"),"link",Modifier.fillMaxWidth()) {
-                                if(valid()) {if(request.externalPlayer) openExternalPlayer(stream) else chosen=stream}
-                            }
+                        MobileSourceCardRP307(stream,false,null,0.dp) {
+                            if(valid()) {if(request.externalPlayer) openExternalPlayer(stream) else chosen=stream}
                         }
                     }
                 }

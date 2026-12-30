@@ -127,14 +127,12 @@ internal fun LocalListsHomeRC104(state:AppState,onOpen:(String?)->Unit) {
 
 @Composable
 internal fun LocalListsPanelRC104(title:String,close:()->Unit,content:@Composable ColumnScope.()->Unit) {
-    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        BoxWithConstraints(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center) {
-            val first=remember {FocusRequester()}
-            LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()}}
-            Column(Modifier.widthIn(max=900.dp).fillMaxWidth().heightIn(max=maxHeight).clip(RoundedCornerShape(26.dp))
+    BoxRP307(title,close,old={body->Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {BoxWithConstraints(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center) {Column(Modifier.widthIn(max=900.dp).fillMaxWidth().heightIn(max=maxHeight).clip(RoundedCornerShape(26.dp))
                 .background(Bg)
-                .border(1.dp,PanelBorder,RoundedCornerShape(26.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(18.dp)) {
+                .border(1.dp,PanelBorder,RoundedCornerShape(26.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {body()}}}},width=640.dp) {
+        val first=remember {FocusRequester()}
+        LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()}}
+                if(liteRP307) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(18.dp)) {
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Text(tr("BRUNIO · TUS COLECCIONES","BRUNIO · YOUR COLLECTIONS"),color=Accent,fontSize=10.sp,fontWeight=FontWeight.Bold)
                         Text(title,color=Color.White,fontSize=26.sp,lineHeight=31.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
@@ -144,8 +142,6 @@ internal fun LocalListsPanelRC104(title:String,close:()->Unit,content:@Composabl
                 }
                 Column(Modifier.weight(1f,fill=false).fillMaxWidth().verticalScroll(rememberScrollState()).focusGroup(),verticalArrangement=Arrangement.spacedBy(14.dp),content=content)
             }
-        }
-    }
 }
 
 @Composable

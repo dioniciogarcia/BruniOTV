@@ -66,11 +66,21 @@ fun SkipIntroDialog(progress:Float,onSkip: () -> Unit,close: () -> Unit) {
 @Composable
 fun QueueAddDialog(state: AppState,item: MediaSummary,close: () -> Unit) {
     val first=remember { FocusRequester() }
-    LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
+    if(liteRP307) LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
     var season by remember { mutableStateOf(1) }
     var episodes by remember { mutableStateOf<List<com.miflix.native2.model.EpisodeSummary>>(emptyList()) }
     var count by remember { mutableStateOf(1) }
     LaunchedEffect(item.cloudId,season) { state.socialAction { count=state.tmdb.details(item).seasonCount;episodes=state.tmdb.browseSeason(item,season) } }
+    if(!liteRP307) {
+        FrameRP307(tr("Añadir episodio a la cola","Add episode to queue"),close,subtitle=item.title) {
+            if(count>1) TabsRP307((1..count).map {it.toString() to tr("Temporada ","Season ")+it},season.toString()) {episodes=emptyList();season=it.toInt()}
+            LazyColumn(Modifier.weight(1f)) {
+                if(episodes.isEmpty()) item {NoteRP307(tr("Cargando episodios…","Loading episodes…"))}
+                items(episodes,key={it.episode}) {ep->RowRP307("${ep.episode}. ${ep.title}","plus") {state.launch {state.socialAction {state.enqueue(item,ep.season,ep.episode);close()}}}}
+            }
+        }
+        return
+    }
     PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.width(680.dp).heightIn(max=500.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             Text(tr("Añadir episodio a la cola","Add episode to queue"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
@@ -93,6 +103,25 @@ fun PlayerSocialDialog(state: AppState,onCreate: () -> Unit,onRefreshRequests: (
 
 @Composable
 fun QueueDialog(state: AppState, close: () -> Unit) {
+    if(!liteRP307) {
+        FrameRP307(tr("Tu cola","Your queue"),close,subtitle=tr("Se reproduce al terminar el contenido actual. La reproducción manual conserva la cola.","Plays when the current title ends. Manual playback preserves your queue."),width=520.dp) {
+            LazyColumn(Modifier.weight(1f)) {
+                if(state.queueEntries.isEmpty()) item {NoteRP307(tr("Cola vacía","Queue is empty"))}
+                items(state.queueEntries,key={it.id}) {entry->Row(verticalAlignment=Alignment.CenterVertically) {
+                    RowRP307(entry.title,"play",(if(entry.season>0) tr("T","S")+entry.season+" E"+entry.episode else tr("Película","Movie"))+if(state.queueStarting) " · "+tr("Cargando…","Loading…") else "",Modifier.weight(1f),enabled=state.partyRole!=PartyRole.GUEST) {
+                        val req=state.playerRequest
+                        state.launch {state.socialAction {state.playQueued(req,entry);if(state.queueEntries.none {it.id==entry.id}) close()}}
+                    }
+                    IconRP307("up",tr("Subir","Move up")) {state.moveQueued(entry.id,-1)}
+                    IconRP307("down",tr("Bajar","Move down")) {state.moveQueued(entry.id,1)}
+                    IconRP307("trash",tr("Eliminar","Remove")) {state.removeQueued(entry.id)}
+                }}
+                state.error?.let {item {NoteRP307(it)}}
+                if(state.queueEntries.isEmpty()) item {RowRP307(tr("Listo","Done"),"check",onClick=close)} else item {RowRP307(tr("Vaciar cola","Clear queue"),"trash",danger=true) {state.clearQueue()}}
+            }
+        }
+        return
+    }
     val first=remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
     PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
@@ -135,7 +164,7 @@ internal fun eventLocal(value: String): String = runCatching {
 fun CalendarDialog(state: AppState, close: () -> Unit) {
     val androidContextRP120=androidx.compose.ui.platform.LocalContext.current.applicationContext
     val first=remember { FocusRequester() }
-    LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
+    if(liteRP307) LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
     var offset by remember { mutableStateOf(0) }
     var creating by remember { mutableStateOf(false) }
     var day by remember { mutableStateOf<String?>(null) }
@@ -146,21 +175,30 @@ fun CalendarDialog(state: AppState, close: () -> Unit) {
     var subscriptionsRP120 by remember {mutableStateOf(false)}
     var eventSearchRP120 by remember {mutableStateOf("")}
     LaunchedEffect(Unit) { state.socialAction { state.refreshCalendar();state.refreshFriends() } }
-    PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Column(Modifier.width(820.dp).heightIn(max=560.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text(tr("Calendario","Calendar"),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287)
-            Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+    val monthName=remember(offset) {SimpleDateFormat("LLLL yyyy",Locale.forLanguageTag(tr("es","en"))).format(month.time).replaceFirstChar {it.uppercase()}}
+    val refresh:()->Unit={ state.launch { state.socialAction { state.refreshCalendar() };withContext(Dispatchers.IO) {com.miflix.native2.data.CalendarStoreRP120.refresh(androidContextRP120,com.miflix.native2.data.CalendarStoreRP120.owner(androidContextRP120,state.activeProfile.id),true)} } }
+    FrameRP307(tr("Calendario","Calendar"),close,Modifier.width(820.dp).heightIn(max=560.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),12.dp,width=580.dp,
+        legacyTitle={Text(tr("Calendario","Calendar"),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287)}) {
+            if(!liteRP307) Row(Modifier.fillMaxWidth().padding(horizontal=sideRP307-6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(if(LocalMobileBrunioRP133.current) 0.dp else 4.dp)) {
+                IconRP307("back",tr("Mes anterior","Previous month")) {offset--;day=null}
+                Text(monthName,color=Color.White,fontSize=if(LocalMobileBrunioRP133.current) 15.sp else 17.sp,fontWeight=androidx.compose.ui.text.font.FontWeight.SemiBold,maxLines=1,textAlign=androidx.compose.ui.text.style.TextAlign.Center,modifier=Modifier.width(if(LocalMobileBrunioRP133.current) 132.dp else 150.dp))
+                IconRP307("next",tr("Mes siguiente","Next month")) {offset++;day=null}
+                Spacer(Modifier.weight(1f))
+                IconRP307("bell",tr("Suscripciones","Subscriptions")) {subscriptionsRP120=true}
+                IconRP307("plus",tr("Crear evento","Create event")) {creating=true}
+                IconRP307("refresh",tr("Actualizar","Refresh"),onClick=refresh)
+            } else Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                 FocusButton("‹") { offset--;day=null }
                 Text(prefix,color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)
                 FocusButton("›") { offset++;day=null }
                 FocusButton(tr("Suscripciones","Subscriptions")) {subscriptionsRP120=true}
                 FocusButton(tr("Crear evento","Create event"),modifier=Modifier.focusRequester(first)) { creating=true }
-                FocusButton(tr("Actualizar","Refresh")) { state.launch { state.socialAction { state.refreshCalendar() };withContext(Dispatchers.IO) {com.miflix.native2.data.CalendarStoreRP120.refresh(androidContextRP120,com.miflix.native2.data.CalendarStoreRP120.owner(androidContextRP120,state.activeProfile.id),true)} } }
+                FocusButton(tr("Actualizar","Refresh"),onClick=refresh)
                 FocusButton(tr("Cerrar","Close")) { close() }
             }
             state.error?.let { Text(it,color=Color.White,maxLines=3) }
             val days=List((month.get(Calendar.DAY_OF_WEEK)+5)%7) { 0 }+(1..month.getActualMaximum(Calendar.DAY_OF_MONTH)).toList()
-            LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            LazyColumn(Modifier.weight(1f).then(if(liteRP307) Modifier else Modifier.padding(horizontal=sideRP307)),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 item { Text(tr("Selecciona un día para ver sus eventos","Select a day to see its events"),color=Muted) }
                 item { Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) { (tr("L M X J V S D","M T W T F S S").split(" ")).forEach { Text(it,color=Muted,textAlign=androidx.compose.ui.text.style.TextAlign.Center,modifier=Modifier.weight(1f)) } } }
                 items(days.chunked(7)) { group ->
@@ -192,7 +230,6 @@ fun CalendarDialog(state: AppState, close: () -> Unit) {
                     }
                 }
             }
-        }
     }
     if(subscriptionsRP120) CalendarSubscriptionsRP120(state) {subscriptionsRP120=false}
     if(creating) CreateEventDialog(state,day) { creating=false }
@@ -203,7 +240,7 @@ private fun CreateEventDialog(state: AppState, day: String?, close: () -> Unit) 
     var title by remember { mutableStateOf(state.selected?.title.orEmpty()) }
     var item by remember { mutableStateOf<MediaSummary?>(state.selected) }
     val first=remember { FocusRequester() }
-    LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
+    if(liteRP307) LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
     var kind by remember { mutableStateOf(state.selected?.type?.takeIf { it=="movie" || it=="series" } ?: "movie") }
     var date by remember { mutableStateOf((day ?: SimpleDateFormat("yyyy-MM-dd",Locale.US).format(java.util.Date()))+" 20:00") }
     var query by remember { mutableStateOf("") }
@@ -235,10 +272,12 @@ private fun CreateEventDialog(state: AppState, day: String?, close: () -> Unit) 
             } } finally { loading=false }
         }
     }
-    PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        LazyColumn(Modifier.width(760.dp).heightIn(max=550.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            item { Text(tr("Crear evento","Create event"),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287) }
-            item { Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) { listOf("movie" to tr("Película","Movie"),"series" to tr("Serie","Series"),"live" to tr("TV en vivo","Live TV"),"sports" to tr("Deportes en vivo","Live Sports")).forEach { (k,name) -> FocusButton(name,primary=kind==k,modifier=if(k=="movie") Modifier.focusRequester(first) else Modifier) { kind=k;item=null;channel=null;channels=emptyList();categories=emptyList();category=null;results=emptyList();query="" } } } }
+    val pickKind:(String)->Unit={k->kind=k;item=null;channel=null;channels=emptyList();categories=emptyList();category=null;results=emptyList();query=""}
+    FrameRP307(tr("Crear evento","Create event"),close,width=580.dp) {
+        LazyColumn(if(liteRP307) Modifier.width(760.dp).heightIn(max=550.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp) else Modifier.weight(1f).padding(horizontal=sideRP307),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+            if(liteRP307) item { Text(tr("Crear evento","Create event"),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287) }
+            if(!liteRP307) item {FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {listOf("movie" to tr("Película","Movie"),"series" to tr("Serie","Series"),"live" to tr("TV en vivo","Live TV"),"sports" to tr("Deportes","Sports")).forEach {(k,name)->FocusButton(name,primary=kind==k) {pickKind(k)}}}}
+            else item { Row(horizontalArrangement=Arrangement.spacedBy(14.dp)) { listOf("movie" to tr("Película","Movie"),"series" to tr("Serie","Series"),"live" to tr("TV en vivo","Live TV"),"sports" to tr("Deportes en vivo","Live Sports")).forEach { (k,name) -> FocusButton(name,primary=kind==k,modifier=if(k=="movie") Modifier.focusRequester(first) else Modifier) { pickKind(k) } } } }
             item { NativeTextField(title,{title=it},tr("Título del evento","Event title")) }
             item { NativeTextField(date,{date=it},"YYYY-MM-DD HH:mm") }
             if(kind=="movie" || kind=="series") {
@@ -324,12 +363,11 @@ fun PlayerPartyChatDialog(state: AppState, close: () -> Unit) {
         }
     },qr={showQr=true},close=close)
     else {
-    LaunchedEffect(Unit) { withFrameNanos { };runCatching { closeFocus.requestFocus() } }
+    if(liteRP307) LaunchedEffect(Unit) { withFrameNanos { };runCatching { closeFocus.requestFocus() } }
     LaunchedEffect(messages.lastOrNull()?.id) { if(messages.isNotEmpty()) listState.scrollToItem(messages.lastIndex) }
     }
-    if(!mobileRP279) PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Column(Modifier.width(850.dp).heightIn(max=570.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+    if(!mobileRP279) FrameRP307(tr("Chat de la sala","Party chat"),close,Modifier.width(850.dp).heightIn(max=570.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),12.dp,width=460.dp) {
+            if(!liteRP307) {if(room!=null) RowRP307(tr("Chatear desde el celular","Chat from your phone"),"qr",room) {showQr=true}} else Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Text("${tr("Chat de la sala","Party chat")} · ${room.orEmpty()}",color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f))
                 if(room!=null) {
                     FocusButton(tr("Chat QR","Chat QR")) { showQr=true }
@@ -337,14 +375,14 @@ fun PlayerPartyChatDialog(state: AppState, close: () -> Unit) {
                 }
                 FocusButton(tr("Cerrar","Close"),modifier=Modifier.focusRequester(closeFocus)) { close() }
             }
-            LazyColumn(state=listState,modifier=Modifier.weight(1f,false).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            LazyColumn(state=listState,modifier=Modifier.weight(1f,!liteRP307).fillMaxWidth().then(if(liteRP307) Modifier else Modifier.padding(horizontal=6.dp)),verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 if(messages.isEmpty()) item { Text(tr("Todavía no hay mensajes.","No messages yet."),color=Muted) }
                 items(messages,key={ it.id }) { message ->
                     val author=if(message.userId==state.session?.userId) state.nickname.ifBlank { tr("Tú","You") }
                         else state.friendPeople[message.userId] ?: tr("Participante","Participant")
-                    Column(Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(10.dp)).padding(12.dp).focusable()) {
+                    Column(if(liteRP307) Modifier.fillMaxWidth().background(Panel,RoundedCornerShape(10.dp)).padding(12.dp).focusable() else Modifier.fillMaxWidth().contentFocusBorder(14.dp).background(Color.White.copy(alpha=.06f),RoundedCornerShape(14.dp)).focusable().padding(horizontal=14.dp,vertical=9.dp)) {
                         Text(author,color=Muted,fontSize=13.sp)
-                        Text(message.body,color=Color.White,fontSize=18.sp)
+                        Text(message.body,color=Color.White,fontSize=if(liteRP307) 18.sp else 16.sp)
                     }
                 }
             }
@@ -366,7 +404,6 @@ fun PlayerPartyChatDialog(state: AppState, close: () -> Unit) {
                 }
             }
             state.error?.let { Text(it,color=Color.White,fontSize=13.sp,maxLines=2) }
-        }
     }
     if(showQr && room!=null && mobileRP279) MobilePanelRP279("Chat · "+MobileSocialFormatRP278.room(room),{showQr=false}) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=20.dp).padding(bottom=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -375,7 +412,10 @@ fun PlayerPartyChatDialog(state: AppState, close: () -> Unit) {
             MobilePillRP274(tr("Volver al chat","Back to chat"),Modifier.fillMaxWidth()) {showQr=false}
         }
     }
-    if(showQr && room!=null && !mobileRP279) PlayerMenuDialog(onDismissRequest={ showQr=false },properties=DialogProperties(usePlatformDefaultWidth=false)) {
+    if(showQr && room!=null && TvSkinRP287.on) TvSideRP287("Chat · $room",{showQr=false},tr("Escanea para usar el chat desde tu celular.","Scan to chat from your phone."),width=360.dp) {start->
+        Box(Modifier.fillMaxWidth().padding(vertical=10.dp),contentAlignment=Alignment.Center) {QrCode("https://randy3m2.github.io/miflix-tv-native/party/?room=$room",220.dp)}
+        RowRP307(tr("Volver al chat","Back to chat"),"back",modifier=Modifier.focusRequester(start)) {showQr=false}
+    } else if(showQr && room!=null && !mobileRP279) PlayerMenuDialog(onDismissRequest={ showQr=false },properties=DialogProperties(usePlatformDefaultWidth=false)) {
         val qrClose=remember { FocusRequester() }
         LaunchedEffect(Unit) { withFrameNanos { };runCatching { qrClose.requestFocus() } }
         Column(Modifier.width(440.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp),horizontalAlignment=Alignment.CenterHorizontally) {

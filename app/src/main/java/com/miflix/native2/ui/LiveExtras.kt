@@ -100,9 +100,8 @@ internal object LiveLibrary {
     val guide=rememberLiveGuide();val revision=LiveLibrary.revision
     val mapping=prefs.getString("epg:$provider:${channel?.id}",null)
     val selected=channel?.let { guide.match(it,mapping) }
-    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Column(Modifier.fillMaxWidth(.9f).heightIn(max=520.dp).background(Panel).padding(24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Text(channel?.name ?: tr("Guía de canales","Channel guide"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
+    BoxRP307(channel?.name ?: tr("Guía de canales","Channel guide"),close,old={body->Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {Column(Modifier.fillMaxWidth(.9f).heightIn(max=520.dp).background(Panel).padding(24.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {body()}}},width=560.dp) {
+            if(liteRP307) Text(channel?.name ?: tr("Guía de canales","Channel guide"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
             Text(tr("La fuente inicial cubre Argentina. Vincula solo la señal correcta.","The initial guide covers Argentina. Link only the matching signal."),color=Muted,fontSize=13.sp)
             if(channel==null) {
                 NativeTextField(draft,{draft=it},"EPG · https://…/guide.xml",modifier=Modifier.fillMaxWidth())
@@ -115,7 +114,7 @@ internal object LiveLibrary {
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 if(channel!=null) FocusButton(tr("Vincular señal","Link guide channel")) { mappingMode=!mappingMode }
                 if(channel!=null && mapping!=null) FocusButton(tr("Quitar vínculo","Clear link")) { prefs.edit().remove("epg:$provider:${channel.id}").apply();LiveLibrary.revision++ }
-                FocusButton(tr("Cerrar","Close"),primary=true,onClick=close)
+                if(liteRP307) FocusButton(tr("Cerrar","Close"),primary=true,onClick=close)
             }
             if(message.isNotBlank()) Text(message,color=Color.White)
             if(mappingMode) NativeTextField(search,{search=it},tr("Buscar señal EPG","Search EPG channel"),modifier=Modifier.fillMaxWidth())
@@ -133,17 +132,15 @@ internal object LiveLibrary {
                 }
             }
         }
-    }
 }
 @Composable internal fun FavoriteChannelsDialog(state: AppState,select:(PlayerRequest)->Unit,close:()->Unit) {
     val context=LocalContext.current;val revision=LiveLibrary.revision
     val rows=remember(revision,state.session?.userId,state.activeProfile.id) { LiveLibrary.favorites(context,state) }
     var removalGate by remember { mutableStateOf<QuickReactionGestureGate?>(null) }
     val scope=rememberCoroutineScope();var busy by remember { mutableStateOf(false) };var message by remember { mutableStateOf("") }
-    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Column(Modifier.onPreviewKeyEvent { event -> removalGate?.consume(event.nativeKeyEvent.keyCode,event.type==KeyEventType.KeyDown,event.type==KeyEventType.KeyUp,event.nativeKeyEvent.repeatCount) ?: false }.fillMaxWidth(.9f).heightIn(max=530.dp).background(Panel).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Text(tr("Canales favoritos","Favorite channels"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
-            FocusButton(tr("Cerrar","Close"),onClick=close)
+    BoxRP307(tr("Canales favoritos","Favorite channels"),close,old={body->Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {Column(Modifier.onPreviewKeyEvent { event -> removalGate?.consume(event.nativeKeyEvent.keyCode,event.type==KeyEventType.KeyDown,event.type==KeyEventType.KeyUp,event.nativeKeyEvent.repeatCount) ?: false }.fillMaxWidth(.9f).heightIn(max=530.dp).background(Panel).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {body()}}},width=600.dp,modifier=Modifier.onPreviewKeyEvent { event -> removalGate?.consume(event.nativeKeyEvent.keyCode,event.type==KeyEventType.KeyDown,event.type==KeyEventType.KeyUp,event.nativeKeyEvent.repeatCount) ?: false }) {
+            if(liteRP307) Text(tr("Canales favoritos","Favorite channels"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
+            if(liteRP307) FocusButton(tr("Cerrar","Close"),onClick=close)
             if(rows.isEmpty()) Text(tr("Usa ☆ junto a un canal para guardarlo aquí.","Use ☆ beside a channel to save it here."),color=Muted)
             if(busy) Text(tr("Cargando…","Loading…"),color=Muted)
             if(message.isNotBlank()) Text(message,color=Color.White)
@@ -162,5 +159,4 @@ internal object LiveLibrary {
                 }
             }
         }
-    }
 }

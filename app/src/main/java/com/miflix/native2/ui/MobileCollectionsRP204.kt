@@ -56,8 +56,8 @@ internal fun MobileCollectionsRP204(state:AppState,adding:MediaSummary?=null,ini
                             } else {selected=id;message=""}
                         }
                         Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                            MobileButtonRP133(tr("↑ Subir","↑ Up"),"chevron",Modifier.weight(1f),enabled=index>0) {extras.moveList(owner,id,-1)}
-                            MobileButtonRP133(tr("↓ Bajar","↓ Down"),"chevron",Modifier.weight(1f),enabled=index<rows.lastIndex) {extras.moveList(owner,id,1)}
+                            MobileButtonRP133(tr("↑ Subir","↑ Up"),null,Modifier.weight(1f),enabled=index>0) {extras.moveList(owner,id,-1)}
+                            MobileButtonRP133(tr("↓ Bajar","↓ Down"),null,Modifier.weight(1f),enabled=index<rows.lastIndex) {extras.moveList(owner,id,1)}
                         }
                     }
                 }
@@ -80,8 +80,8 @@ internal fun MobileCollectionsRP204(state:AppState,adding:MediaSummary?=null,ini
                     Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
                         Text(item.title,color=Color.White,fontSize=15.sp)
                         Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            MobileButtonRP133("↑","chevron",Modifier.weight(1f),enabled=index>0) {extras.moveListItem(owner,current.optString("id"),item.cloudId,-1)}
-                            MobileButtonRP133("↓","chevron",Modifier.weight(1f),enabled=index<currentItems.lastIndex) {extras.moveListItem(owner,current.optString("id"),item.cloudId,1)}
+                            MobileButtonRP133("↑",null,Modifier.weight(1f),enabled=index>0) {extras.moveListItem(owner,current.optString("id"),item.cloudId,-1)}
+                            MobileButtonRP133("↓",null,Modifier.weight(1f),enabled=index<currentItems.lastIndex) {extras.moveListItem(owner,current.optString("id"),item.cloudId,1)}
                             MobileButtonRP133(tr("Quitar","Remove"),"close",Modifier.weight(1f)) {extras.remove(owner,current.optString("id"),item.cloudId)}
                         }
                     }

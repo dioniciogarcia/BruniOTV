@@ -39,10 +39,10 @@ internal fun MomentComposer(state: AppState,req: PlayerRequest,start: Long?,end:
     var friends by remember(owner) {mutableStateOf<List<SocialPerson>>(emptyList())}
     var busy by remember(owner) {mutableStateOf(false)}
     var note by remember(owner) {mutableStateOf("")}
-    PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        LazyColumn(Modifier.width(470.dp).heightIn(max=430.dp).background(Panel,RoundedCornerShape(20.dp)).padding(22.dp),
+    BoxRP307(tr("Marcar un momento","Mark a moment"),close,old={body->PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {Column {body()}}}) {
+        LazyColumn(if(liteRP307) Modifier.width(470.dp).heightIn(max=430.dp).background(Panel,RoundedCornerShape(20.dp)).padding(22.dp) else Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            item {Text(tr("Grabar momento","Mark a moment"),color=Color.White,fontSize=25.sp,fontWeight=tvHeadRP287)}
+            if(liteRP307) item {Text(tr("Grabar momento","Mark a moment"),color=Color.White,fontSize=25.sp,fontWeight=tvHeadRP287)}
             item {Text(tr("Solo guarda los tiempos; no graba ni sube video.","Saves timestamps only; no video recording or upload."),color=Muted)}
             item {Text("${tr("Inicio","Start")}: ${start?.let(::momentTime) ?: "—"}   ${tr("Final","End")}: ${end?.let(::momentTime) ?: "—"}",color=Color.White)}
             item {FocusButton(tr("Marcar inicio aquí","Mark start here")) {onStart(position().coerceAtLeast(0));close()}}
@@ -70,40 +70,41 @@ internal fun MomentComposer(state: AppState,req: PlayerRequest,start: Long?,end:
                 }
             }
             if(note.isNotBlank()) item {Text(note,color=Accent)}
-            item {FocusButton(tr("Cerrar","Close")) {close()}}
-        }
-    }
+            item {if(liteRP307) FocusButton(tr("Cerrar","Close")) {close()}}
+        }}
 }
 
 @Composable
 internal fun SharedMomentsInbox(state:AppState,close:()->Unit) {
+    if(!liteRP307) {FrameRP307(tr("Momentos compartidos","Shared moments"),close,width=560.dp) {SharedMomentsContentRP23(state,close,Modifier.weight(1f).fillMaxWidth(),framedRP307=true)};return}
     PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         SharedMomentsContentRP23(state,close,Modifier.width(630.dp).heightIn(max=460.dp))
     }
 }
 
 @Composable
-internal fun SharedMomentsContentRP23(state: AppState,close: () -> Unit,modifier:Modifier=Modifier,embedded:Boolean=false) {
+internal fun SharedMomentsContentRP23(state: AppState,close: () -> Unit,modifier:Modifier=Modifier,embedded:Boolean=false,framedRP307:Boolean=false) {
     val owner=state.socialIdentityId
     var busy by remember(owner) {mutableStateOf(false)}
     val rows=if(state.sharedMomentsOwner==owner) state.sharedMoments.toList() else emptyList()
     // Deliberately no LaunchedEffect/network request on open. Only the button loads the inbox.
-        LazyColumn(modifier.background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),
+        LazyColumn(if(framedRP307) modifier.padding(horizontal=sideRP307) else modifier.background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),
             verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            item {Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
+            if(!framedRP307) item {Column(verticalArrangement=Arrangement.spacedBy(5.dp)) {
                 Text(tr("COMPARTIDO CONTIGO","SHARED WITH YOU"),color=Accent,fontSize=11.sp,fontWeight=FontWeight.Bold)
                 Text(tr("Momentos compartidos","Shared moments"),color=Color.White,fontSize=27.sp,fontWeight=FontWeight.Bold)
             }}
             item {Text(tr("Pulsa Actualizar para buscar momentos nuevos. No se revisan automáticamente.","Select Refresh to check for new moments. No automatic checks."),color=Muted)}
-            item {FeatureActionCard(if(state.sharedMomentsLoading) tr("Actualizando…","Refreshing…") else tr("Actualizar momentos","Refresh moments"),tr("Tú eliges cuándo buscar novedades","You choose when to check for new moments"),glyph="↻",modifier=Modifier.fillMaxWidth()) {
+            if(framedRP307) item {RowRP307(if(state.sharedMomentsLoading) tr("Actualizando…","Refreshing…") else tr("Actualizar momentos","Refresh moments"),"refresh") {if(!state.sharedMomentsLoading) state.launch {state.refreshSharedMoments()}}}
+            else item {FeatureActionCard(if(state.sharedMomentsLoading) tr("Actualizando…","Refreshing…") else tr("Actualizar momentos","Refresh moments"),tr("Tú eliges cuándo buscar novedades","You choose when to check for new moments"),glyph="↻",modifier=Modifier.fillMaxWidth()) {
                 if(!state.sharedMomentsLoading) state.launch {state.refreshSharedMoments()}
             }}
             if(rows.isEmpty()) item {Text(tr("No hay momentos cargados.","No loaded moments."),color=Muted)}
             items(rows,key={it.id}) { moment ->
                 val sender=state.friendActivity.firstOrNull {it.id==moment.sender}
                 val known=(state.movies+state.series+state.continueWatching+state.collectionItems).firstOrNull {it.cloudId==moment.cloud}
-                Column(Modifier.fillMaxWidth().background(Bg,RoundedCornerShape(20.dp))
-                    .border(1.dp,Accent.copy(alpha=.23f),RoundedCornerShape(20.dp)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                Column(Modifier.fillMaxWidth().background(if(liteRP307) Bg else Color.White.copy(alpha=.05f),RoundedCornerShape(20.dp))
+                    .border(1.dp,if(liteRP307) Accent.copy(alpha=.23f) else TvSkinRP287.line,RoundedCornerShape(20.dp)).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     Row(horizontalArrangement=Arrangement.spacedBy(16.dp),verticalAlignment=Alignment.CenterVertically) {
                         Box(Modifier.size(76.dp,112.dp).clip(RoundedCornerShape(12.dp)).background(Accent.copy(alpha=.12f)),contentAlignment=Alignment.Center) {
                             if(known?.poster!=null) AsyncImage(known.poster,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
@@ -117,8 +118,8 @@ internal fun SharedMomentsContentRP23(state: AppState,close: () -> Unit,modifier
                             Text(moment.title,color=Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
                             if(moment.season>0) Text("S${moment.season} · E${moment.episode}",color=Muted,fontSize=12.sp)
                             Text("${momentTime(moment.startMs)} → ${momentTime(moment.endMs)}  ·  ${momentTime(moment.endMs-moment.startMs)}",
-                                color=Accent,fontSize=12.sp,fontWeight=FontWeight.Bold,
-                                modifier=Modifier.background(Accent.copy(alpha=.1f),RoundedCornerShape(8.dp)).padding(horizontal=10.dp,vertical=6.dp))
+                                color=if(liteRP307) Accent else Color.White,fontSize=12.sp,fontWeight=FontWeight.Bold,
+                                modifier=Modifier.background(if(liteRP307) Accent.copy(alpha=.1f) else Color.White.copy(alpha=.1f),RoundedCornerShape(8.dp)).padding(horizontal=10.dp,vertical=6.dp))
                         }
                     }
                     Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -132,7 +133,7 @@ internal fun SharedMomentsContentRP23(state: AppState,close: () -> Unit,modifier
                     }
                 }
             }
-            if(!embedded) item {FocusButton(tr("Cerrar","Close")) {close()}}
+            if(!embedded && !framedRP307) item {FocusButton(tr("Cerrar","Close")) {close()}}
         }
 }
 

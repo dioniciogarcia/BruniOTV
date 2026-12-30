@@ -391,23 +391,19 @@ internal fun LiveChannelBrowserRP34(state:AppState,initialProvider:String,select
     customManageRP48?.let {channel ->CustomChannelManageRP48(state,channel) {customManageRP48=null}}
     genericOptionsRP54?.let {entry ->
         val isFav=entry.key in favoriteKeysRP74
-        PlayerMenuDialog(onDismissRequest={genericOptionsRP54=null},fullScreen=true) {
-            BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
-                Column(Modifier.align(Alignment.CenterEnd)
+        BoxRP307(entry.value.name,{genericOptionsRP54=null},old={body->PlayerMenuDialog(onDismissRequest={genericOptionsRP54=null},fullScreen=true) {BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {Column(Modifier.align(Alignment.CenterEnd)
                     .fillMaxWidth(if(maxWidth<700.dp) .8f else .4f)
                     .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(18.dp))
-                    .padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    Text(entry.value.name,color=Color.White,fontSize=23.sp,fontWeight=tvHeadRP287)
+                    .padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {body()}}}},scroll=true,width=400.dp) {
+                    if(liteRP307) Text(entry.value.name,color=Color.White,fontSize=23.sp,fontWeight=tvHeadRP287)
                     FocusButton(tr(if(isFav) "Quitar de favoritos" else "Agregar a favoritos",
                         if(isFav) "Remove from Favorites" else "Add to Favorites"),modifier=Modifier.fillMaxWidth()) {
                         LiveLibrary.toggle(context,state,entry.provider,entry.value)
                         genericOptionsRP54=null
                     }
                     if(entry.provider=="sports") FocusButton(tr("Elegir enlace","Play manually"),modifier=Modifier.fillMaxWidth()) {genericOptionsRP54=null;pendingSportsRP44=entry}
-                    FocusButton(tr("Cerrar","Close"),modifier=Modifier.fillMaxWidth()) {genericOptionsRP54=null}
+                    if(liteRP307) FocusButton(tr("Cerrar","Close"),modifier=Modifier.fillMaxWidth()) {genericOptionsRP54=null}
                 }
-            }
-        }
     }
     pendingSportsRP44?.let {entry ->LiveSportsLinksRP44(state,entry.value,{pendingSportsRP44=null},manifestOverrideRP49=if(entry.provider==NuvioTestConfigRP49.PROVIDER) NuvioTestConfigRP49.MANIFEST else null) {stream ->pendingSportsRP44=null;selectSportsRP44(entry,stream)}}
 

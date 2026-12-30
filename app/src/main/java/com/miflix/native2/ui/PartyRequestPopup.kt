@@ -37,11 +37,10 @@ internal fun PartyRequestPopup(state: AppState) {
                 } finally { processing=false }
             }
         }
-        Dialog(onDismissRequest={ if(!processing) handled.add(request.id) },properties=DialogProperties(usePlatformDefaultWidth=false)) {
-            LaunchedEffect(request.id) { withFrameNanos { }; accept.requestFocus() }
-            Column(Modifier.width(570.dp).background(tvSurfaceRP287(Color(0xF51E1E1E)),RoundedCornerShape(20.dp)).padding(28.dp)
-                .onPreviewKeyEvent { processing },verticalArrangement=Arrangement.spacedBy(18.dp)) {
-                Text(tr("Solicitud para entrar a la sala","Request to join your Party"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287,lineHeight=29.sp)
+        BoxRP307(tr("Solicitud para entrar a la sala","Request to join your Party"),{ if(!processing) handled.add(request.id) },old={body->Dialog(onDismissRequest={ if(!processing) handled.add(request.id) },properties=DialogProperties(usePlatformDefaultWidth=false)) {Column(Modifier.width(570.dp).background(tvSurfaceRP287(Color(0xF51E1E1E)),RoundedCornerShape(20.dp)).padding(28.dp)
+                .onPreviewKeyEvent { processing },verticalArrangement=Arrangement.spacedBy(18.dp)) {body()}}},scroll=true,width=420.dp,modifier=Modifier.onPreviewKeyEvent { processing }) {
+        LaunchedEffect(request.id) { withFrameNanos { }; accept.requestFocus() }
+                if(liteRP307) Text(tr("Solicitud para entrar a la sala","Request to join your Party"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287,lineHeight=29.sp)
                 Text("@${request.nickname} ${tr("quiere unirse a tu sesión","wants to join your session")}",color=Color.White,fontSize=18.sp,lineHeight=22.sp)
                 if(processing) Text(tr("Respondiendo…","Responding…"),color=Muted)
                 failure?.let { Text(it,color=Color(0xFFFFA5A5),maxLines=3) }
@@ -51,6 +50,5 @@ internal fun PartyRequestPopup(state: AppState) {
                 }
                 Text(tr("OK confirma el botón seleccionado · Atrás lo deja para después","OK confirms the selected button · Back postpones it"),color=Muted,fontSize=12.sp,lineHeight=15.sp)
             }
-        }
     }
 }

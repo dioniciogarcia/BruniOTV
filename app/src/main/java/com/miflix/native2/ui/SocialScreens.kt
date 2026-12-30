@@ -274,6 +274,10 @@ fun PartyActionsDialog(state: AppState, close: () -> Unit) {
         }
         return
     }
+    if(!liteRP307) {
+        FrameRP307(tr("Frases de la sala","Party phrases"),close,width=400.dp) {LazyColumn(Modifier.weight(1f)) {items(state.partyPhrases) {phrase->RowRP307(phrase,"chat") {state.launch {state.sendPartyEvent("phrase",phrase)};close()}}}}
+        return
+    }
     val first=remember { FocusRequester() }
     LaunchedEffect(Unit) { delay(100); first.requestFocus() }
     Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {

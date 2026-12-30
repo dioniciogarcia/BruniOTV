@@ -35,15 +35,13 @@ import org.json.JSONObject
 
 @Composable
 private fun LocalPanelRC100(title:String,close:()->Unit,content:@Composable ColumnScope.()->Unit) {
-    Dialog(onDismissRequest=close) {
+    BoxRP307(title,close,old={body->Dialog(onDismissRequest=close) {Column(Modifier.width(560.dp).heightIn(max=520.dp).background(Panel,RoundedCornerShape(24.dp)).padding(22.dp).verticalScroll(rememberScrollState()).focusGroup(),verticalArrangement=Arrangement.spacedBy(16.dp)) {body()}}},scroll=true) {
         val first=remember {FocusRequester()}
         LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()}}
-        Column(Modifier.width(560.dp).heightIn(max=520.dp).background(Panel,RoundedCornerShape(24.dp)).padding(22.dp).verticalScroll(rememberScrollState()).focusGroup(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            Text(title,color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
-            FocusButton(tr("Cerrar","Close"),modifier=Modifier.focusRequester(first)) {close()}
+            if(liteRP307) Text(title,color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
+            if(liteRP307) FocusButton(tr("Cerrar","Close"),modifier=Modifier.focusRequester(first)) {close()}
             content()
         }
-    }
 }
 
 @Composable

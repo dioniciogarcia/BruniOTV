@@ -30,6 +30,16 @@ import java.util.Locale
 fun SubtitleTimingDialog(value: Long, apply: (Long) -> Unit, close: () -> Unit) {
     var draft by remember { mutableStateOf(value) }
     if(LocalMobileBrunioRP133.current) {MobileTimingRP279(draft,{draft=it},{apply(draft);close()},close);return}
+    if(TvSkinRP287.on) {
+        fun move(ms:Long):()->Unit={draft=(draft+ms).coerceIn(-120000,120000)}
+        TvSideRP287(tr("Sincronizar subtítulos","Subtitle timing"),close,tr("Se aplica a este contenido.","Applies to this playback."),width=390.dp) {first->
+            TvStepperRP307(String.format(Locale.US,"%+.2f s",draft/1000.0),first,listOf("−0.10 s" to move(-100),"+0.10 s" to move(100),"−1 s" to move(-1000),"+1 s" to move(1000),"−5 s" to move(-5000),"+5 s" to move(5000)))
+            TvNoteRP287(tr("Negativo: aparecen antes. Positivo: aparecen después.","Negative: show earlier. Positive: show later."),Modifier.padding(horizontal=14.dp,vertical=8.dp))
+            TvRowRP287(tr("Aplicar","Apply"),lead={ink,_->MobileGlyphRP274("check",tint=ink,size=18.dp)}) {apply(draft);close()}
+            TvRowRP287(tr("Restablecer","Reset"),lead={ink,_->MobileGlyphRP274("restart",tint=ink,size=18.dp)}) {draft=0}
+        }
+        return
+    }
     val first=remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
     PlayerMenuDialog(onDismissRequest=close) {
@@ -114,6 +124,22 @@ fun PlaybackInfoDialog(player: ExoPlayer, request: PlayerRequest, close: () -> U
                     tr("Frecuencia","Sample rate") to (audio?.sampleRate?.takeIf {it>0}?.let {"${it/1000.0} kHz"} ?: "—"),tr("Códec","Codec") to (audio?.sampleMimeType ?: "—"),
                     tr("Subtítulos","Subtitles") to listOfNotNull(subtitle?.label,subtitle?.language).joinToString(" · ").ifBlank {tr("Desactivados","Off")}))
             }
+        }
+        return
+    }
+    if(TvSkinRP287.on) {
+        val facts=remember(request.stream) {com.miflix.native2.data.SourceFactsRP307.read(request.stream)}
+        TvSideRP287(tr("Información de reproducción","Playback information"),close,request.item.title+MobilePlayerFormatRP279.code(request).let {if(it.isBlank()) "" else " · $it"},width=460.dp) {first->
+            SourceFactsViewRP307(request.stream,facts,Color.White,TvSkinRP287.dark,Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=6.dp),2)
+            TvFactsRP307("Video",listOf(tr("Resolución","Resolution") to (video?.takeIf {it.width>0 && it.height>0}?.let {"${it.width} × ${it.height}"} ?: "—"),tr("Códec","Codec") to listOfNotNull(video?.sampleMimeType?.removePrefix("video/"),video?.codecs).joinToString(" · ").ifBlank {"—"},
+                tr("Tasa de bits","Bitrate") to rate(video)),Modifier.focusRequester(first))
+            TvFactsRP307("Audio",listOf(tr("Formato","Format") to (audio?.let(::soundNameRP307).orEmpty().ifBlank {"—"}),tr("Canales","Channels") to MobilePlayerFormatRP279.channels(audio?.channelCount ?: 0).ifBlank {"—"},
+                tr("Idioma","Language") to MobilePlayerFormatRP279.language(audio?.language,tr("es","en")).ifBlank {"—"},tr("Frecuencia","Sample rate") to (audio?.sampleRate?.takeIf {it>0}?.let {"${it/1000.0} kHz"} ?: "—"),
+                tr("Subtítulos","Subtitles") to listOfNotNull(subtitle?.label,MobilePlayerFormatRP279.language(subtitle?.language,tr("es","en"))).filter {it.isNotBlank()}.distinct().joinToString(" · ").ifBlank {tr("Desactivados","Off")}))
+            TvFactsRP307(tr("Archivo","File"),listOf(tr("Nombre","Name") to com.miflix.native2.data.PartySourcePolicy.label(request.stream.filename).ifBlank {"—"},
+                tr("Tamaño","Size") to (request.stream.videoSize.takeIf {it>0}?.let {String.format(Locale.US,"%.2f GiB",it/1073741824.0)} ?: tr("No informado","Not reported")),tr("Origen","Source") to com.miflix.native2.data.sourceLabelRP298(presentation.heading)))
+            TvFactsRP307(tr("Estabilidad","Playback health"),listOf(tr("Búfer","Buffer") to String.format(Locale.US,"%.1f s",buffer/1000.0),tr("Motor de reproducción","Playback engine") to "Media3 · ExoPlayer")+healthFacts)
+            if(startupFacts.isNotEmpty()) TvFactsRP307("Instant Play",startupFacts)
         }
         return
     }

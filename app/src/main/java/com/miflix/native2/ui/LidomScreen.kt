@@ -288,17 +288,16 @@ internal fun LidomSourcesSettings(repo:LidomRepository,initialTeam:String,close:
 @Composable
 private fun LidomSourceEditor(repo:LidomRepository,source:LidomSource,close:()->Unit) {
     var name by remember {mutableStateOf(source.name)};var url by remember {mutableStateOf(source.url)};var kind by remember {mutableStateOf(source.kind)};var error by remember {mutableStateOf("")}
-    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        LazyColumn(Modifier.consumeOpeningPress().widthIn(max=620.dp).fillMaxWidth(.8f).heightIn(max=490.dp).background(Panel,RoundedCornerShape(20.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            item {Text(tr("Fuente autorizada","Authorized source"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)}
+    BoxRP307(tr("Fuente autorizada","Authorized source"),close,old={body->Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {Column {body()}}}) {
+        LazyColumn(if(liteRP307) Modifier.consumeOpeningPress().widthIn(max=620.dp).fillMaxWidth(.8f).heightIn(max=490.dp).background(Panel,RoundedCornerShape(20.dp)).padding(22.dp) else Modifier.weight(1f).fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            if(liteRP307) item {Text(tr("Fuente autorizada","Authorized source"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)}
             item {NativeTextField(name,{name=it},tr("Nombre","Name"),modifier=Modifier.fillMaxWidth())}
             item {Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {(listOf("YOUTUBE","HLS","DASH")+if(source.aliases.isNotEmpty()) listOf("TV") else emptyList()).forEach {type ->FocusButton(type,primary=kind==type) {kind=type}}}}
             item {NativeTextField(url,{url=it},"URL",modifier=Modifier.fillMaxWidth())}
             if(error.isNotBlank()) item {Text(noticeRP264(error),color=Color(0xFFFFC6C6))}
             item {FocusButton(tr("Guardar","Save")) {try {repo.save(source.copy(name=name.trim(),url=url.trim(),kind=kind));close()} catch(e:Exception) {error=e.message.orEmpty()}}}
             item {FocusButton(tr("Cancelar","Cancel"),onClick=close)}
-        }
-    }
+        }}
 }
 
 

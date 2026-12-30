@@ -176,7 +176,7 @@ internal fun PlayerSeekBar(position: Long, duration: Long, enabled: Boolean, see
 
 @Composable
 internal fun PlayerOptionsDialog(state:AppState,timingMsRP298:Long,menu: String, player: Player, tracks: Tracks, speed: Float,
-    onSpeed: (Float) -> Unit, externalSubtitles: List<SubtitleChoice>, subtitleLoading: Boolean, onExternalSubtitle: (SubtitleChoice) -> Unit, series: Boolean, party: Boolean, onEpisodes: () -> Unit, onParty: () -> Unit, onTiming: () -> Unit, onAutoSyncRP206: () -> Unit, autoSyncBusyRP206:Boolean=false, autoSyncStatusRP206:String="", spanishOnlyRP83:Boolean=false, mandanguitaAudio:Boolean=false, onClose: () -> Unit) {
+    onSpeed: (Float) -> Unit, externalSubtitles: List<SubtitleChoice>, subtitleLoading: Boolean, onExternalSubtitle: (SubtitleChoice) -> Unit, series: Boolean, party: Boolean, onEpisodes: () -> Unit, onParty: () -> Unit, onTiming: () -> Unit, onAutoSyncRP206: () -> Unit, autoSyncBusyRP206:Boolean=false, autoSyncStatusRP206:String="", spanishOnlyRP83:Boolean=false, mandanguitaAudio:Boolean=false, onBluetoothRP307:(()->Unit)?=null, onClose: () -> Unit) {
     if(LocalMobileBrunioRP133.current) {
         MobileTracksRP133(menu,player,tracks,speed,onSpeed,externalSubtitles,subtitleLoading,onExternalSubtitle,spanishOnlyRP83,series,party,onEpisodes,onParty,onTiming,onAutoSyncRP206,autoSyncBusyRP206,autoSyncStatusRP206,mandanguitaAudio,onClose)
         return
@@ -188,5 +188,5 @@ internal fun PlayerOptionsDialog(state:AppState,timingMsRP298:Long,menu: String,
         }
         return
     }
-    TvTracksRP298(state,menu,player,tracks,externalSubtitles,subtitleLoading,onExternalSubtitle,onTiming,onAutoSyncRP206,autoSyncBusyRP206,autoSyncStatusRP206,timingMsRP298,spanishOnlyRP83,mandanguitaAudio,onClose)
+    TvTracksRP298(state,menu,player,tracks,externalSubtitles,subtitleLoading,onExternalSubtitle,onTiming,onBluetoothRP307,onAutoSyncRP206,autoSyncBusyRP206,autoSyncStatusRP206,timingMsRP298,spanishOnlyRP83,mandanguitaAudio,onClose)
 }

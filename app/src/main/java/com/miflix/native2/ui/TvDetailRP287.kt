@@ -124,7 +124,7 @@ private fun TvEpisodesRP287(state:AppState,item:MediaSummary,details:MediaDetail
     }
     LazyColumn(Modifier.fillMaxSize().tvFadeRP287(top=6.dp),state=list,contentPadding=PaddingValues(start=6.dp,end=6.dp,top=10.dp,bottom=60.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         itemsIndexed(state.episodes,key={_,it->"${it.season}:${it.episode}"}) {i,ep->
-            TvEpisodeRowRP287(ep,state.hideEpisodeSpoilersRP20(item,ep),progress=saved?.percent?.takeIf {i==current},left=MobileHomeFormatRP274.minutesLeft(saved).takeIf {i==current},onHold={onOptions(ep)}) {
+            TvEpisodeRowRP287(ep,state.hideEpisodeSpoilersRP20(item,ep),progress=saved?.percent?.takeIf {i==current},left=MobileHomeFormatRP274.minutesLeft(saved).takeIf {i==current},watched=state.episodeWatched(item,ep),onHold={onOptions(ep)}) {
                 state.launch {state.socialAction {state.playEpisode(ep)}}
             }
         }
@@ -133,7 +133,7 @@ private fun TvEpisodesRP287(state:AppState,item:MediaSummary,details:MediaDetail
 
 /** Shared by Detalle and the player. */
 @Composable
-internal fun TvEpisodeRowRP287(ep:EpisodeSummary,hidden:Boolean,modifier:Modifier=Modifier,playing:Boolean=false,progress:Double?=null,left:Long?=null,onHold:()->Unit,onClick:()->Unit) {
+internal fun TvEpisodeRowRP287(ep:EpisodeSummary,hidden:Boolean,modifier:Modifier=Modifier,playing:Boolean=false,progress:Double?=null,left:Long?=null,watched:Boolean=false,onHold:()->Unit,onClick:()->Unit) {
     var focused by remember(ep.season,ep.episode) {mutableStateOf(false)}
     val number=if(ep.absoluteEpisodeRP102>0) ep.absoluteEpisodeRP102 else ep.displayEpisode
     Row(modifier.fillMaxWidth().onFocusChanged {focused=it.isFocused}.outlineRP286(focused,14.dp)
@@ -142,10 +142,13 @@ internal fun TvEpisodeRowRP287(ep:EpisodeSummary,hidden:Boolean,modifier:Modifie
         Box(Modifier.width(132.dp).aspectRatio(16f/9f).clip(RoundedCornerShape(10.dp))) {
             EpisodeArtwork(ep,hidden,Modifier.fillMaxSize())
             TvProgressRP286(progress,8.dp)
+            if(playing || watched) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(22.dp).background(TvSkinRP287.dark.copy(alpha=.8f),androidx.compose.foundation.shape.CircleShape),contentAlignment=Alignment.Center) {
+                MobileGlyphRP274(if(playing) "play" else "check",filled=playing,size=if(playing) 10.dp else 14.dp)
+            }
         }
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
             Text("$number. "+if(hidden) tr("No visto","Not watched") else ep.title,color=Color.White,fontSize=15.sp,lineHeight=19.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.01).em,maxLines=1,overflow=TextOverflow.Ellipsis)
-            val facts=listOfNotNull(if(playing) tr("Reproduciendo","Now playing") else null,left?.let {tr("Quedan $it min","$it min left")} ?: ep.runtimeMinutesRP150.takeIf {it>0}?.let {"$it min"},
+            val facts=listOfNotNull(if(playing) tr("Reproduciendo","Now playing") else if(watched) tr("Visto","Watched") else null,left?.let {tr("Quedan $it min","$it min left")} ?: ep.runtimeMinutesRP150.takeIf {it>0}?.let {"$it min"},
                 ep.rating.takeIf {!hidden && it>0}?.let {"★ %.1f".format(it)},ep.airDate.takeIf {it.isNotBlank()}).joinToString(" · ")
             if(facts.isNotBlank()) Text(facts,color=TvLookRP286.ink,fontSize=13.sp,lineHeight=17.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
             Text(if(hidden) tr("Mantén pulsado para ver las opciones","Hold for episode options") else ep.overview.ifBlank {tr("Sin sinopsis disponible","Synopsis unavailable")},

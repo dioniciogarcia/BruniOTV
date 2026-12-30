@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 internal fun AssistantPlayerOverlayRP159(state:AppState,close:()->Unit) {
     androidx.compose.ui.window.Dialog(onDismissRequest=close,properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
         Box(Modifier.fillMaxSize(),contentAlignment=Alignment.CenterEnd) {
-            Box(Modifier.fillMaxHeight().fillMaxWidth(.68f).widthIn(max=1000.dp).background(Color.Black).padding(10.dp)) {
+            Box(Modifier.fillMaxHeight().fillMaxWidth(.68f).widthIn(max=1000.dp).then(if(TvSkinRP287.on) Modifier.padding(14.dp).tvPanelRP287() else Modifier.background(Color.Black)).padding(10.dp)) {
                 AssistantPanelRP150(state,close,guest={},initialQueryRP159=state.assistantQueryRP156 ?: state.searchQuery)
             }
         }

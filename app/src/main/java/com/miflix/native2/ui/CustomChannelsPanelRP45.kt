@@ -50,21 +50,19 @@ internal fun CustomChannelsPanelRP45(state:AppState,initialEditRP48:CustomChanne
     var editing by remember(owner,initialEditRP48?.id) {mutableStateOf(initialEditRP48)}
     val first=remember {FocusRequester()}
     val dismiss={if(adding) {adding=false;editing=null} else close()}
-    PlayerMenuDialog(onDismissRequest=dismiss,fullScreen=true) {
-        BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
-            Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .82f else .49f).fillMaxHeight(.92f)
-                .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(18.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text(tr("OTROS · MIS CANALES","OTHERS · MY CHANNELS"),color=Muted,fontSize=12.sp)
+    BoxRP307(tr("Mis canales","My channels"),dismiss,old={body->PlayerMenuDialog(onDismissRequest=dismiss,fullScreen=true) {BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .82f else .49f).fillMaxHeight(.92f)
+                .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(18.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {body()}}}}) {
+                if(liteRP307) Text(tr("OTROS · MIS CANALES","OTHERS · MY CHANNELS"),color=Muted,fontSize=12.sp)
                 if(adding) {
                     CustomChannelPairingRP45(state,editing,{revision++},Modifier.weight(1f))
                     Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                        FocusButton(tr("Volver","Back")) {adding=false;editing=null}
+                        if(liteRP307) FocusButton(tr("Volver","Back")) {adding=false;editing=null}
                         editing?.let {channel ->FocusButton(tr("Eliminar","Delete"),destructive=true) {
                             CustomChannelsRP45.remove(context,owner,channel.id);revision++;adding=false;editing=null
                         }}
                     }
                 } else {
-                    Text(tr("Tus canales, a tu manera","Your channels, your way"),color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold)
+                    if(liteRP307) Text(tr("Tus canales, a tu manera","Your channels, your way"),color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Bold)
                     Text(tr("OK para ver · Mantén OK para editar o eliminar","OK to watch · Hold OK to edit or delete"),color=Muted,fontSize=12.sp)
                     FocusButton(tr("+ Agregar canal por QR","+ Add channel by QR"),modifier=Modifier.fillMaxWidth().focusRequester(first)) {adding=true}
                     LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()}}
@@ -85,11 +83,9 @@ internal fun CustomChannelsPanelRP45(state:AppState,initialEditRP48:CustomChanne
                             }
                         }
                     }
-                    FocusButton(tr("Cerrar","Close")) {close()}
+                    if(liteRP307) FocusButton(tr("Cerrar","Close")) {close()}
                 }
             }
-        }
-    }
     actionsRP48?.let {channel ->CustomChannelActionsRP48(state,channel,{editing=channel;adding=true;actionsRP48=null}) {actionsRP48=null}}
 
 }

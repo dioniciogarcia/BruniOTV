@@ -25,6 +25,7 @@ import com.miflix.native2.model.EpisodeSummary
 
 @Composable internal fun NextEpisodePreviewRP167(next:EpisodeSummary,poster:String?,seconds:Long,autoplay:Boolean,modifier:Modifier=Modifier,play:()->Unit,episodes:()->Unit,dismiss:()->Unit,onFocusChanged: (Boolean)->Unit = {}) {
  if(LocalMobileBrunioRP133.current) {MobileNextRP279(next,poster,seconds,autoplay,modifier,play,episodes,dismiss);return}
+ if(TvSkinRP287.on) {TvNextRP307(next,poster,seconds,autoplay,modifier,play,episodes,dismiss,onFocusChanged);return}
  val playNextFocus=remember { FocusRequester() }
  val shape=RoundedCornerShape(20.dp)
  Column(modifier.onFocusChanged { onFocusChanged(it.hasFocus) }.focusGroup().widthIn(max=580.dp).background(tvSurfaceRP287(Color(0xF20B0D13)),shape).border(1.dp,Accent.copy(alpha=.7f),shape).padding(18.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {

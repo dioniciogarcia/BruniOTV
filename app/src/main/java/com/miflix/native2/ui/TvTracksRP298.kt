@@ -37,7 +37,7 @@ internal object TrackNamesRP298 {
 /** Subtitles, audio and text style in one panel. The video keeps playing beside it. */
 @Composable
 internal fun TvTracksRP298(state:AppState,menu:String,player:Player,tracks:Tracks,externalSubtitles:List<SubtitleChoice>,subtitleLoading:Boolean,onExternalSubtitle:(SubtitleChoice)->Unit,
-        onTiming:()->Unit,onAutoSync:()->Unit,autoSyncBusy:Boolean,autoSyncStatus:String,timingMs:Long,spanishOnly:Boolean,mandanguita:Boolean,onClose:()->Unit) {
+        onTiming:()->Unit,onBluetoothRP307:(()->Unit)?,onAutoSync:()->Unit,autoSyncBusy:Boolean,autoSyncStatus:String,timingMs:Long,spanishOnly:Boolean,mandanguita:Boolean,onClose:()->Unit) {
     var tab by remember(menu) {mutableStateOf(if(menu=="audio") "audio" else "subtitles")}
     var audioStatus by remember(player) {mutableStateOf("")}
     var pending by remember(player) {mutableStateOf<TrackSelectionOverride?>(null)}
@@ -52,6 +52,8 @@ internal fun TvTracksRP298(state:AppState,menu:String,player:Player,tracks:Track
         audioStatus=if(applied) tr("Pista de audio seleccionada","Audio track selected") else tr("El reproductor no confirmó el cambio. Prueba otra pista o enlace.","The player did not confirm the change. Try another track or source.")
         pending=null
     }
+    val skin=TvSkinRP287.on
+    val attached=AttachedSubtitlesRP307(player)
     val first=remember {FocusRequester()}
     val tabs=if(state.easyModeRP79) listOf("audio" to tr("Audio","Audio")) else listOf("subtitles" to tr("Subtítulos","Subtitles"),"audio" to tr("Audio","Audio"),"style" to tr("Estilo","Style"))
     val check:(Boolean)->(@Composable (Color,Boolean)->Unit) ={on->({ink,_->Box(Modifier.size(18.dp)) {if(on) MobileGlyphRP274("check",tint=ink,size=18.dp)}})}
@@ -85,12 +87,12 @@ internal fun TvTracksRP298(state:AppState,menu:String,player:Player,tracks:Track
                         }
                         rows.forEach {row->
                             val format:Format=row.group.getTrackFormat(row.index)
-                            val (title,detail)=TrackNamesRP298.read(format.language,format.label,format.codecs,format.channelCount,row.number)
+                            val (title,detail)=TrackNamesRP298.read(format.language,if(skin) format.label?.removePrefix("BruniO · ") else format.label,if(!skin) format.codecs else if(text) "" else soundNameRP307(format),format.channelCount,row.number)
                             val supported=row.group.isTrackSupported(row.index,true)
                             val note=if(!supported) tr("No compatible con esta TV","Unsupported on this TV") else if(!row.group.isTrackSupported(row.index)) tr("Compatibilidad limitada","Limited compatibility") else ""
                             TvRowRP287(title,if(row===chosen) Modifier.focusRequester(first) else Modifier,detail=listOf(detail,note).filter {it.isNotBlank()}.joinToString(" · "),
                                 lead=check(row===chosen),end={ink,_->
-                                if(text) TvValueRP298(tr("En el archivo","In this file"),ink) else if(chosen==null && row.group.isTrackSelected(row.index)) TvValueRP298(tr("Sonando","Playing"),ink)}) {
+                                if(text) TvValueRP298(if(skin && attached.has(format.label)) tr("Externo","External") else tr("En el archivo","In this file"),ink) else if(chosen==null && row.group.isTrackSelected(row.index)) TvValueRP298(tr("Sonando","Playing"),ink)}) {
                                 val current=player.currentTracks.groups.firstOrNull {it.mediaTrackGroup==row.group.mediaTrackGroup}
                                 if(current==null || row.index !in 0 until current.length) audioStatus=tr("La lista cambió. Cierra y vuelve a abrir este menú.","The track list changed. Close and reopen this menu.")
                                 else if(!current.isTrackSupported(row.index,true)) audioStatus=tr("La TV no puede decodificar esta pista. Elige otra pista o un enlace con otro formato de audio.","This TV cannot decode this track. Choose another track or a source with a different audio format.")
@@ -104,11 +106,15 @@ internal fun TvTracksRP298(state:AppState,menu:String,player:Player,tracks:Track
                             }
                         }
                         if(text) {
-                            externalSubtitles.forEach {subtitle->TvRowRP287(subtitle.label,lead=check(false),end={ink,_->TvValueRP298(tr("En línea","Online"),ink)}) {onExternalSubtitle(subtitle);onClose()}}
+                            externalSubtitles.filterNot {skin && attached.uses(it.url)}.forEach {subtitle->TvRowRP287(subtitle.label,lead=check(false),end={ink,_->TvValueRP298(tr("En línea","Online"),ink)}) {onExternalSubtitle(subtitle);onClose()}}
                             if(subtitleLoading) TvNoteRP287(tr("Buscando subtítulos en línea…","Finding online subtitles…"),Modifier.padding(14.dp))
                         }
                         if(rows.isEmpty() && !(text && externalSubtitles.isNotEmpty())) TvNoteRP287(tr("Este enlace todavía no ofrece pistas.","This link has no tracks yet."),Modifier.padding(14.dp))
                         if(audioStatus.isNotBlank()) TvNoteRP287(audioStatus,Modifier.padding(14.dp))
+                        if(!text && onBluetoothRP307!=null) {
+                            TvHeadingRP287(tr("Sincronización","Timing"),Modifier.padding(start=14.dp,top=12.dp,bottom=4.dp))
+                            TvRowRP287(tr("Sincronizar audio Bluetooth","Bluetooth audio sync"),end={ink,_->TvArrowRP287(ink)}) {onBluetoothRP307()}
+                        }
                         if(text) {
                             TvHeadingRP287(tr("Sincronización","Timing"),Modifier.padding(start=14.dp,top=12.dp,bottom=4.dp))
                             TvRowRP287(tr("Ajustar tiempo","Adjust timing"),end={ink,_->TvValueRP298(String.format(Locale.US,"%+.1f s",timingMs/1000.0).replace("+0.0","0.0"),ink)}) {onTiming()}

@@ -207,12 +207,10 @@ fun MultiViewScreen(state: AppState) {
 
     selected?.let { id ->
         val req=state.multiViewRequests.firstOrNull { it.playbackId==id }
-        if(req!=null) PlayerMenuDialog(onDismissRequest={ selected=null },fullScreen=true) {
-            Box(Modifier.fillMaxSize(),contentAlignment=Alignment.CenterEnd) {
-            val focus=remember { FocusRequester() }
-            LaunchedEffect(Unit) { withFrameNanos { };focus.requestFocus() }
-            Column(Modifier.fillMaxWidth(.40f).fillMaxHeight(.86f).padding(end=12.dp).verticalScroll(rememberScrollState()).background(tvSurfaceRP287(Color(0xF20C0C0C)),RoundedCornerShape(20.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                Text(req.item.title,color=Color.White,fontSize=23.sp,fontWeight=tvHeadRP287)
+        if(req!=null) BoxRP307(req.item.title,{ selected=null },old={body->PlayerMenuDialog(onDismissRequest={ selected=null },fullScreen=true) {Box(Modifier.fillMaxSize(),contentAlignment=Alignment.CenterEnd) {Column(Modifier.fillMaxWidth(.40f).fillMaxHeight(.86f).padding(end=12.dp).verticalScroll(rememberScrollState()).background(tvSurfaceRP287(Color(0xF20C0C0C)),RoundedCornerShape(20.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {body()}}}},scroll=true,width=420.dp) {
+        val focus=remember { FocusRequester() }
+        LaunchedEffect(Unit) { withFrameNanos { };focus.requestFocus() }
+                if(liteRP307) Text(req.item.title,color=Color.White,fontSize=23.sp,fontWeight=tvHeadRP287)
                 FocusButton(tr("Reintentar","Retry"),modifier=Modifier.focusRequester(focus)) {
                     youtubeFull=null
                     val replacement=req.copy(playbackId=java.util.UUID.randomUUID().toString())
@@ -251,10 +249,8 @@ fun MultiViewScreen(state: AppState) {
                     selected=null
                     if(state.multiViewRequests.isEmpty()) exit()
                 }
-                FocusButton(tr("Cerrar","Close")) { selected=null }
+                if(liteRP307) FocusButton(tr("Cerrar","Close")) { selected=null }
             }
-            }
-        }
     }
     chooseStatsRP130?.let {id ->
         state.multiViewRequests.firstOrNull {it.playbackId==id}?.let {req ->
@@ -337,6 +333,7 @@ private fun MultiViewSourceDialog(state: AppState,req: PlayerRequest,choose: (co
         } catch(e: CancellationException) {throw e} catch(e: Exception) {message=e.message ?: tr("No se pudieron cargar las fuentes.","Could not load sources.")}
         finally {loading=false}
     }
+    if(!liteRP307) {ChannelLinksRP307(req.item.title,rows,req.stream.url,loading,message,{revision++},close,choose);return}
     PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.widthIn(max=650.dp).fillMaxWidth(.85f).heightIn(max=430.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(tr("Fuente del canal","Channel source")+" · "+req.item.title,color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287,maxLines=2)

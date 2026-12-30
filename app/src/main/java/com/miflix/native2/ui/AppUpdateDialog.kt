@@ -55,12 +55,10 @@ fun AppUpdateDialog(state:AppState,beta:Boolean=false,close:()->Unit) {
         info!=null ->tr("BruniO está al día","BruniO is up to date")
         else ->tr("Tu próxima versión de BruniO","Your next BruniO update")
     }
-    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        BoxWithConstraints(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center) {
-            Column(Modifier.widthIn(max=820.dp).fillMaxWidth().heightIn(max=maxHeight)
+    BoxRP307(if(beta) tr("Actualizar versión beta","Update Beta Version") else tr("Actualizaciones","Updates"),close,old={body->Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {BoxWithConstraints(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center) {Column(Modifier.widthIn(max=820.dp).fillMaxWidth().heightIn(max=maxHeight)
                 .background(Bg,RoundedCornerShape(28.dp)).border(1.dp,Color(0xFF383838),RoundedCornerShape(28.dp)).padding(24.dp),
-                verticalArrangement=Arrangement.spacedBy(18.dp)) {
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                verticalArrangement=Arrangement.spacedBy(18.dp)) {body()}}}},width=560.dp,subtitle=tr("Versión instalada · ","Installed version · ")+BuildConfig.VERSION_NAME) {
+                if(liteRP307) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                     Image(painterResource(R.drawable.brunio_icon),"BruniO",Modifier.size(48.dp))
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)) {
                         Text(if(beta) tr("Actualizar versión beta","Update Beta Version") else tr("Actualizaciones","Updates"),color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
@@ -71,7 +69,7 @@ fun AppUpdateDialog(state:AppState,beta:Boolean=false,close:()->Unit) {
                 }
                 LazyColumn(Modifier.weight(1f,false).fillMaxWidth(),contentPadding=PaddingValues(vertical=6.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                     item {
-                        Column(Modifier.fillMaxWidth().background(GlassActionBrushRP108(false,true),RoundedCornerShape(20.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                        Column((if(liteRP307) Modifier.fillMaxWidth().background(GlassActionBrushRP108(false,true),RoundedCornerShape(20.dp)) else Modifier.fillMaxWidth().background(Color.White.copy(alpha=.06f),RoundedCornerShape(16.dp))).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                             Text(title,color=Color.White,fontSize=24.sp,lineHeight=30.sp,fontWeight=FontWeight.Bold)
                             Text(when {
                                 state.updateDownloading ->tr("Puedes seguir usando BruniO mientras termina la descarga.","You can keep using BruniO while the download finishes.")
@@ -91,7 +89,7 @@ fun AppUpdateDialog(state:AppState,beta:Boolean=false,close:()->Unit) {
                             }
                         }
                     }
-                    if(state.updateStatus.isNotBlank()) item {Text(noticeRP264(state.updateStatus),color=Color.White,fontSize=14.sp,lineHeight=21.sp,modifier=Modifier.fillMaxWidth().focusable())}
+                    if(state.updateStatus.isNotBlank() && (liteRP307 || state.updateStatus!=state.error)) item {Text(noticeRP264(state.updateStatus),color=Color.White,fontSize=14.sp,lineHeight=21.sp,modifier=Modifier.fillMaxWidth().focusable())}
                     state.error?.let {message ->item {
                         Text(noticeRP264(message),color=Color(0xFFFFCBCB),fontSize=14.sp,lineHeight=21.sp,modifier=Modifier.fillMaxWidth().background(Color(0xFF2A1B20),RoundedCornerShape(14.dp)).padding(16.dp).focusable())
                     }}
@@ -113,8 +111,6 @@ fun AppUpdateDialog(state:AppState,beta:Boolean=false,close:()->Unit) {
                     if(diagnostics) item {Text(installed.ifBlank {tr("Cargando detalles…","Loading details…")},color=Muted,fontSize=12.sp,lineHeight=18.sp,modifier=Modifier.fillMaxWidth().background(Color(0xFF171717),RoundedCornerShape(14.dp)).padding(16.dp).focusable())}
                 }
             }
-        }
-    }
     if(history) ChangelogDialog(state) {history=false}
 }
 

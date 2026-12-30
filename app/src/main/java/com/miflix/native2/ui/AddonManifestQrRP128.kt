@@ -72,12 +72,10 @@ internal fun AddonManifestQrRP128(state:AppState,received:(String)->Unit,close:(
         else message=tr("Abre Ajustes con tu sesión iniciada para recibir el enlace.","Open Settings while signed in to receive the link.")
         onDispose {alive.set(false);server?.close()}
     }
-    PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
-        BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress(),contentAlignment=Alignment.Center) {
-            Column(Modifier.widthIn(max=620.dp).fillMaxWidth(.92f).heightIn(max=maxHeight*.94f)
+    BoxRP307(tr("Complementos · QR local","Add-ons · Local QR"),close,old={body->PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress(),contentAlignment=Alignment.Center) {Column(Modifier.widthIn(max=620.dp).fillMaxWidth(.92f).heightIn(max=maxHeight*.94f)
                 .background(Bg,RoundedCornerShape(24.dp)).verticalScroll(rememberScrollState()).padding(24.dp),
-                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {body()}}}},scroll=true,center=true) {
+                if(liteRP307) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                     Text(tr("Complementos · QR local","Add-ons · Local QR"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f))
                     FocusButton("×",horizontalPadding=16.dp,onClick=close)
                 }
@@ -93,6 +91,4 @@ internal fun AddonManifestQrRP128(state:AppState,received:(String)->Unit,close:(
                 FocusButton(tr("Nuevo QR","New QR")) {revision++}
                 Text(tr("El QR solo rellena el enlace. La comprobación y la instalación se confirman en la TV.","The QR only fills the link. Checking and installation are confirmed on the TV."),color=Muted,fontSize=12.sp)
             }
-        }
-    }
 }

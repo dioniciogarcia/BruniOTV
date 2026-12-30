@@ -3,6 +3,7 @@ package com.miflix.native2.ui
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.compose.runtime.*
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
 import com.miflix.native2.model.MediaSummary
@@ -17,35 +18,41 @@ internal fun mobileAddonRP140(stream:StreamChoice)=stream.addonName.trim().ifBla
 
 private val shareClientRP140 by lazy {OkHttpClient.Builder().callTimeout(8,TimeUnit.SECONDS).build()}
 private var shareJobRP140:Job?=null
-private var shareDialogRP140:android.app.AlertDialog?=null
+/** What the share panel is about; the root of the phone app draws it. */
+internal class ShareRequestRP307(val activity:android.app.Activity,val item:MediaSummary,val knownImdb:String?,val onStreamingLink:(()->Unit)?)
+internal var shareRequestRP307 by mutableStateOf<ShareRequestRP307?>(null)
+    private set
+
 internal fun shareMobileRP140(context:Context,item:MediaSummary,knownImdb:String?=null,onStreamingLink:(()->Unit)?=null) {
     val activity=context.playbackActivity() ?: return
-    if(shareDialogRP140?.isShowing==true || shareJobRP140?.isActive==true) return
-    shareDialogRP140=android.app.AlertDialog.Builder(activity,android.R.style.Theme_DeviceDefault_Dialog_Alert)
-        .setTitle(tr("Compartir contenido","Share content"))
-        .setItems((listOf("BruniO",tr("Enlace de IMDb","IMDb link")) + if(onStreamingLink!=null) listOf(tr("Enlace de reproducción","Streaming link")) else emptyList()).toTypedArray()) {_,choice->
-            if(choice==0) sendMobileShareRP140(context,item,com.miflix.native2.data.MobileShareRP140.link(item))
-            else if(choice==2) onStreamingLink?.invoke()
-            else {
-                Toast.makeText(context,tr("Buscando enlace de IMDb…","Finding IMDb link…"),Toast.LENGTH_SHORT).show()
-                shareJobRP140=activity.lifecycleScope.launch {
-                    val imdb=knownImdb ?: try {
-                        com.miflix.native2.data.TmdbRepository(com.miflix.native2.BuildConfig.MIFLIX_TMDB_TOKEN).apply {language=if(UiLanguage.code=="es") "es-MX" else "en-US"}.details(item).imdbId
-                    } catch(e:CancellationException) {throw e} catch(_:Exception) {null}
-                    val url=com.miflix.native2.data.MobileShareRP140.imdbLink(imdb)
-                    shareJobRP140=null
-                    if(url!=null) sendMobileShareRP140(context,item,url)
-                    else Toast.makeText(context,tr("No encontramos un enlace de IMDb para este título.","No IMDb link was found for this title."),Toast.LENGTH_LONG).show()
-                }
-            }
-        }.create()
-    val dialog=shareDialogRP140 ?: return
-    val observer=object:androidx.lifecycle.DefaultLifecycleObserver {
-        override fun onDestroy(owner:androidx.lifecycle.LifecycleOwner) {dialog.dismiss()}
+    if(shareRequestRP307!=null || shareJobRP140?.isActive==true) return
+    shareRequestRP307=ShareRequestRP307(activity,item,knownImdb,onStreamingLink)
+}
+
+@Composable
+internal fun ShareSheetRP307() {
+    val request=shareRequestRP307 ?: return
+    val close={shareRequestRP307=null}
+    DisposableEffect(request) {onDispose {if(shareRequestRP307===request) shareRequestRP307=null}}
+    AskRP307(tr("Compartir","Share"),request.item.title,close) {
+        AnswerRP307("BruniO","share",primary=true) {close();sendMobileShareRP140(request.activity,request.item,com.miflix.native2.data.MobileShareRP140.link(request.item))}
+        AnswerRP307(tr("Enlace de IMDb","IMDb link"),"link") {close();shareImdbRP307(request)}
+        request.onStreamingLink?.let {open->AnswerRP307(tr("Enlace de reproducción","Streaming link"),"play") {close();open()}}
     }
-    activity.lifecycle.addObserver(observer)
-    dialog.setOnDismissListener {activity.lifecycle.removeObserver(observer);if(shareDialogRP140===dialog) shareDialogRP140=null}
-    dialog.show()
+}
+
+private fun shareImdbRP307(request:ShareRequestRP307) {
+    val activity=request.activity as? androidx.activity.ComponentActivity ?: return
+    Toast.makeText(activity,tr("Buscando enlace de IMDb…","Finding IMDb link…"),Toast.LENGTH_SHORT).show()
+    shareJobRP140=activity.lifecycleScope.launch {
+        val imdb=request.knownImdb ?: try {
+            com.miflix.native2.data.TmdbRepository(com.miflix.native2.BuildConfig.MIFLIX_TMDB_TOKEN).apply {language=if(UiLanguage.code=="es") "es-MX" else "en-US"}.details(request.item).imdbId
+        } catch(e:CancellationException) {throw e} catch(_:Exception) {null}
+        val url=com.miflix.native2.data.MobileShareRP140.imdbLink(imdb)
+        shareJobRP140=null
+        if(url!=null) sendMobileShareRP140(activity,request.item,url)
+        else Toast.makeText(activity,tr("No encontramos un enlace de IMDb para este título.","No IMDb link was found for this title."),Toast.LENGTH_LONG).show()
+    }
 }
 
 internal fun sendMobileShareRP140(context:Context,item:MediaSummary,url:String,caption:String?=null,withCover:Boolean=true,subject:String=item.title) {

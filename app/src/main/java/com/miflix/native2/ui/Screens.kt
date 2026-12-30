@@ -1353,10 +1353,9 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
     if(showUsage) {
         val closeFocus = remember { FocusRequester() }
         LaunchedEffect(Unit) { withFrameNanos { }; runCatching { closeFocus.requestFocus() } }
-        Dialog(onDismissRequest={ showUsage=false }) {
-            Column(Modifier.widthIn(max=560.dp).background(Panel,RoundedCornerShape(20.dp)).padding(26.dp),
-                verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                Text(tr("Tiempo de uso de BruniO", "BruniO usage time"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
+        BoxRP307(tr("Tiempo de uso de BruniO","BruniO usage time"),{ showUsage=false },old={body->Dialog(onDismissRequest={ showUsage=false }) {Column(Modifier.widthIn(max=560.dp).background(Panel,RoundedCornerShape(20.dp)).padding(26.dp),
+                verticalArrangement=Arrangement.spacedBy(16.dp)) {body()}}},scroll=true,width=420.dp) {
+                if(liteRP307) Text(tr("Tiempo de uso de BruniO", "BruniO usage time"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
                 Text(usageLabel,color=Color.White,fontSize=34.sp,fontWeight=FontWeight.Bold)
                 Text(tr("Total en este dispositivo, sumando todos los perfiles. Incluye navegación y reproducción mientras la app está visible.",
                     "Total on this device, across all profiles. Includes browsing and playback while the app is visible."),color=Muted,fontSize=16.sp)
@@ -1364,7 +1363,6 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                     "Tracking starts with this update. Saved when closing and updating the app."),color=Muted,fontSize=14.sp)
                 FocusButton(tr("Cerrar", "Close"),modifier=Modifier.focusRequester(closeFocus)) { showUsage=false }
             }
-        }
     }
     BackHandler(onBack = onBack)
 
@@ -2459,6 +2457,13 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         player.setMediaItem(media.buildUpon().setSubtitleConfigurations(listOf(sidecar)).build(),at)
         player.prepare();player.playWhenReady=playing
     }
+    // Browsing episodes never stops the video; Lite keeps its own way of opening the list.
+    fun openEpisodesRP307(playing:Boolean) {
+        val pause=com.miflix.native2.data.LiteEdition.enabled
+        episodesResumeAfterClose=pause && playing
+        if(pause) player.pause()
+        showEpisodes=true
+    }
     LaunchedEffect(playerMenu,request.playbackId) {
         if(playerMenu in listOf("subtitles","audio") && externalSubtitles.isEmpty() && !request.live && !state.easyModeRP79) {
             subtitleLoading=true
@@ -3135,7 +3140,11 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         if(!state.easyModeRP79) ContentWarningOverlayRP31(state,request,firstFrame,visible=!mini && state.appForeground && playerMenu==null && !showEpisodes && !showPartyActions,
             modifier=Modifier.align(Alignment.TopStart).padding(start=if(mobilePlayer) 14.dp else 28.dp,top=if(mobilePlayer) 62.dp else 24.dp))
         if(mini) {
-            Row(Modifier.align(Alignment.BottomCenter).background(tvSurfaceRP287(Color(0xEE171717))).padding(6.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+            if(!liteRP307) Row(Modifier.align(Alignment.BottomCenter).padding(6.dp).background(TvSkinRP287.dark.copy(alpha=.72f),androidx.compose.foundation.shape.CircleShape).padding(4.dp),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
+                if(!request.live) IconRP307(if(paused) "play" else "pause",if(paused) tr("Reproducir","Play") else tr("Pausar","Pause")) { userPlayback(!player.playWhenReady) }
+                IconRP307("full",tr("Ampliar","Expand")) { state.returnToPlayer();controlsVisible=true;controlInteraction++ }
+                IconRP307("close",tr("Cerrar","Close")) { parkCurrentPlayback();state.miniPlayer=false;state.playerRequest=null }
+            } else Row(Modifier.align(Alignment.BottomCenter).background(tvSurfaceRP287(Color(0xEE171717))).padding(6.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 if(!request.live) FocusButton(if(paused) "▶" else "Ⅱ",horizontalPadding=12.dp) { userPlayback(!player.playWhenReady) }
                 FocusButton(tr("Ampliar","Expand"),horizontalPadding=14.dp) {
                     state.returnToPlayer();controlsVisible=true;controlInteraction++
@@ -3177,6 +3186,10 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 MobilePillRP274(tr("Reintentar","Retry"),Modifier.fillMaxWidth(),"refresh") { playbackError=null; surfaceGeneration++; player.prepare() }
                 if(!state.easyModeRP79) MobilePillRP274(if(request.liveProvider=="lidom") tr("Probar otra fuente","Try another source") else tr("Otro enlace","Another link"),Modifier.fillMaxWidth(),"link",primary=false) { playbackError=null; state.launch { state.playerSources(request,player.currentPosition) } }
                 MobilePillRP274(tr("Salir","Exit"),Modifier.fillMaxWidth(),"logout",primary=false) { parkCurrentPlayback();onClose() }
+            } else if(TvSkinRP287.on) TvSideRP287(tr("No se pudo reproducir este enlace","This link could not be played"),{ playbackError=null;controlsVisible=true },playbackError.orEmpty()) {start->
+                RowRP307(tr("Reintentar","Retry"),"refresh",modifier=Modifier.focusRequester(start)) { playbackError=null; surfaceGeneration++; player.prepare() }
+                if(!state.easyModeRP79) RowRP307(if(request.liveProvider=="lidom") tr("Probar otra fuente","Try another source") else tr("Otro enlace","Another link"),"link") { playbackError=null; state.launch { state.playerSources(request,player.currentPosition) } }
+                RowRP307(tr("Salir","Exit"),"logout") { parkCurrentPlayback();onClose() }
             } else PlayerMenuDialog(onDismissRequest={ playbackError=null;controlsVisible=true },properties=DialogProperties(usePlatformDefaultWidth=false)) {
             val retryFocus=remember { FocusRequester() }
             LaunchedEffect(Unit) { withFrameNanos { };runCatching { retryFocus.requestFocus() } }
@@ -3225,7 +3238,8 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 }
             },
             series=request.item.type=="series", party=state.watchParty!=null,
-            onEpisodes={ episodesResumeAfterClose=player.playWhenReady; player.pause(); showEpisodes=true },
+            onBluetoothRP307=if(TvSkinRP287.on && bluetoothSyncRP300.route!=null && !request.live && state.watchParty==null) ({playerMenu="bluetooth_sync"}) else null,
+            onEpisodes={ openEpisodesRP307(player.playWhenReady) },
             onParty={ openPlayerParty() },
             onTiming={ playerMenu="timing" },
             onAutoSyncRP206={launchSubtitleAutoSyncRP206()},autoSyncBusyRP206=autoSyncBusyRP206,autoSyncStatusRP206=autoSyncStatusRP206,
@@ -3238,7 +3252,9 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         },close={ playerMenu=null;controlInteraction++ })
         if(playerMenu=="bluetooth_sync") BluetoothSyncDialogRP300(bluetoothSyncRP300) {playerMenu=null;controlInteraction++}
         if(playerMenu=="info") PlaybackInfoDialog(player,request) { playerMenu=null;controlInteraction++ }
-        if(playerMenu=="channel_permission") PlayerMenuDialog(onDismissRequest={ playerMenu=null }) {
+        if(playerMenu=="channel_permission" && !liteRP307) AskRP307(tr("El anfitrión elige el canal","The host picks the channel"),tr("El anfitrión cambia el canal de la sala. Sal de la sala si quieres ver otro por tu cuenta.","The host changes the party channel. Leave the party to watch a different channel independently."),{playerMenu=null}) {start->
+            AnswerRP307(tr("Entendido","Got it"),"check",Modifier.focusRequester(start),primary=true) {playerMenu=null;controlInteraction++}
+        } else if(playerMenu=="channel_permission") PlayerMenuDialog(onDismissRequest={ playerMenu=null }) {
             val first=remember { FocusRequester() }
             LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
             Column(Modifier.width(460.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
@@ -3263,7 +3279,10 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             if(state.partyRole==PartyRole.GUEST) state.error=tr("El anfitrión cambia el canal de la sala","The host changes the party channel")
             else {playerMenu=null;dismissKey=null;state.openLivePlayer(req)}
         },close={ playerMenu=null;dismissKey=null;controlInteraction++;channelMenuScopeRP34.launch {withFrameNanos {};runCatching {restoreControlRP163()}} })
-        if(confirmMulti) PlayerMenuDialog(onDismissRequest={ confirmMulti=false }) {
+        if(confirmMulti && !liteRP307) AskRP307(tr("Abrir multivista","Open multiview"),if(state.partyRole==PartyRole.HOST) tr("Multivista cerrará tu sala actual. ¿Continuar?","Multiview will close your current party. Continue?") else tr("Multivista saldrá de tu sala actual. ¿Continuar?","Multiview will leave your current party. Continue?"),{confirmMulti=false}) {start->
+            AnswerRP307(tr("Cancelar","Cancel"),"close",Modifier.focusRequester(start)) {confirmMulti=false}
+            AnswerRP307(tr("Continuar","Continue"),"split",primary=true) {state.launch {state.leaveWatchParty();state.beginMultiView(request)}}
+        } else if(confirmMulti) PlayerMenuDialog(onDismissRequest={ confirmMulti=false }) {
             val first=remember { FocusRequester() }
             LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
             Column(Modifier.width(520.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -3326,9 +3345,8 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             MobilePillRP274(tr("Elegir otro enlace","Choose another source"),Modifier.fillMaxWidth(),"link",primary=false) {
                 momentNotice=false;state.launch {state.playerSources(request,request.momentStartMs)}
             }
-        } else if(momentNotice) PlayerMenuDialog(onDismissRequest={momentNotice=false},properties=DialogProperties(usePlatformDefaultWidth=false)) {
-            Column(Modifier.width(470.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                Text(if(momentUnavailable) tr("Esta versión no coincide con los tiempos del momento.","This version does not match the moment's timestamps.")
+        } else if(momentNotice) BoxRP307(if(momentUnavailable) tr("Los tiempos no coinciden","The timestamps do not match") else tr("Aquí termina el momento","The moment ends here"),{momentNotice=false},old={body->PlayerMenuDialog(onDismissRequest={momentNotice=false},properties=DialogProperties(usePlatformDefaultWidth=false)) {Column(Modifier.width(470.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {body()}}},scroll=true,width=420.dp) {
+                if(liteRP307) Text(if(momentUnavailable) tr("Esta versión no coincide con los tiempos del momento.","This version does not match the moment's timestamps.")
                     else tr("Aquí termina el momento","The moment ends here"),color=Color.White,fontSize=24.sp)
                 if(request.momentSender.isNotBlank()) Text(tr("Compartido por ","Shared by ")+request.momentSender,color=Muted)
                 if(!momentUnavailable) FocusButton(tr("Repetir momento","Replay moment"),primary=true) {
@@ -3344,15 +3362,12 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 }
                 FocusButton(tr("Cerrar · mantener pausa","Close · stay paused")) {momentNotice=false}
             }
-        }
         if(showAccessRequests) {
-            PlayerMenuDialog(onDismissRequest={ showAccessRequests=false },properties=DialogProperties(usePlatformDefaultWidth=false)) {
-                Column(Modifier.width(650.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp)) {
+            BoxRP307(tr("Solicitudes de la sala","Party requests"),{ showAccessRequests=false },old={body->PlayerMenuDialog(onDismissRequest={ showAccessRequests=false },properties=DialogProperties(usePlatformDefaultWidth=false)) {Column(Modifier.width(650.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp)) {body()}}},scroll=true) {
                     AccessRequests(state)
                     if(state.accessRequests.isEmpty()) Text(tr("No hay solicitudes pendientes","No pending requests"),color=Muted)
                     FocusButton(tr("Cerrar","Close")) { showAccessRequests=false }
                 }
-            }
         }
         if(firstFrame && ((controlsVisible && !tvPlayerRP298) || state.partyPlaybackNotice!=null) && !mini && state.watchParty!=null && playerMenu==null && !showPartyActions && !showEpisodes) {
             PartyMembersOverlay(state,Modifier.align(Alignment.TopCenter).padding(top=if(mobilePlayer) 56.dp else 20.dp),playing=player.playWhenReady) {openPlayerParty()}
@@ -3368,8 +3383,8 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 com.miflix.native2.player.PlaybackClockRP63.format(clockNow)+if(request.live) " · "+tr("En vivo","Live") else if(durationMs<=0) "" else " · "+tr("Termina ","Ends ")+com.miflix.native2.player.PlaybackClockRP63.format(clockNow+((durationMs-positionMs).coerceAtLeast(0)/speed.coerceAtLeast(0.1f)).toLong()))
         }
         if(!request.live && !postNoticeDismissedRP151 && postSceneRP151!=null && positionMs<postSceneRP151.startMs && (positionMs>=durationMs-300_000L || segments.outro?.let {positionMs>=it.startMs}==true) && !mini && playerMenu==null && !showPartyActions && !showEpisodes) {
-            Row(Modifier.align(Alignment.TopEnd).padding(start=24.dp,end=if(mobilePlayer) 14.dp else 24.dp,top=if(mobilePlayer) 60.dp else if(controlsVisible) 88.dp else 24.dp,bottom=24.dp).background(if(mobilePlayer) Color(0xF2161619) else Color(0xf0191725),RoundedCornerShape(18.dp)).padding(14.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
-                Column {Text(tr("No te vayas todavía","Stay for one more scene"),color=Color.White,fontSize=18.sp);Text(tr("Hay una escena después de los créditos","There is a post-credits scene"),color=Accent,fontSize=13.sp)}
+            Row(Modifier.align(Alignment.TopEnd).padding(start=24.dp,end=if(mobilePlayer) 14.dp else 24.dp,top=if(mobilePlayer) 60.dp else if(controlsVisible) 88.dp else 24.dp,bottom=24.dp).then(if(liteRP307) Modifier.background(Color(0xf0191725),RoundedCornerShape(18.dp)) else Modifier.noticeRP307()).padding(14.dp),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=Alignment.CenterVertically) {
+                Column {Text(tr("No te vayas todavía","Stay for one more scene"),color=Color.White,fontSize=18.sp);Text(tr("Hay una escena después de los créditos","There is a post-credits scene"),color=if(liteRP307) Accent else Muted,fontSize=13.sp)}
                 FocusButton(tr("Entendido","Got it")) {postNoticeDismissedRP151=true}
             }
         }
@@ -3415,7 +3430,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             NextEpisodePreviewRP167(upcoming!!,request.item.backdrop ?: request.item.poster,com.miflix.native2.data.NextPreviewPolicyRP167.secondsRemaining(positionMs,durationMs),state.autoplayNext,
                 modifier=Modifier.align(Alignment.BottomEnd).padding(start=if(LocalMobileBrunioRP133.current) 12.dp else 30.dp,end=if(LocalMobileBrunioRP133.current) 12.dp else 30.dp,bottom=if(controlsVisible) 150.dp else 36.dp),
                 play={cancelAutoplay=true;previewDismissedRP167=true;state.launch {state.socialAction {state.playNext(request,upcoming!!)}}},
-                episodes={episodesResumeAfterClose=player.isPlaying;player.pause();showEpisodes=true},dismiss={previewDismissedRP167=true},
+                episodes={openEpisodesRP307(player.isPlaying)},dismiss={previewDismissedRP167=true},
                 onFocusChanged={nextEpisodePreviewFocused=it})
         }
         if(!state.easyModeRP79 && rateAtEnd) {val rated={ rateAtEnd=false; state.launch { recommendations=state.recommendationsFor(request.item) };Unit };if(mobilePlayer) MobileRatingRP164(state,request.item,rated) else RatingDialog(state,request.item,rated)}
@@ -3431,11 +3446,10 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 }
             }
             MobilePillRP274(tr("Volver","Back"),Modifier.fillMaxWidth(),"back",primary=false) {cancelAutoplay=true;onClose()}
-        } else if(state.easyModeRP79 && ended && state.playbackLoading==null) PlayerMenuDialog(onDismissRequest={cancelAutoplay=true;onClose()}) {
-            val endFocusRP89=remember {FocusRequester()}
-            LaunchedEffect(upcoming,nextEpisodeLoadingRP89,nextEpisodeErrorRP89) {withFrameNanos {};runCatching {endFocusRP89.requestFocus()}}
-            Column(Modifier.width(580.dp).background(tvSurfaceRP287(Color(0xFA101010)),RoundedCornerShape(24.dp)).padding(30.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {
-                Text(tr("Terminaste este episodio","Episode finished").takeIf {request.item.type=="series"} ?: tr("Terminó la reproducción","Playback ended"),color=Color.White,fontSize=30.sp,fontWeight=tvHeadRP287)
+        } else if(state.easyModeRP79 && ended && state.playbackLoading==null) BoxRP307(tr("Terminaste este episodio","Episode finished").takeIf {request.item.type=="series"} ?: tr("Terminó la reproducción","Playback ended"),{cancelAutoplay=true;onClose()},old={body->PlayerMenuDialog(onDismissRequest={cancelAutoplay=true;onClose()}) {Column(Modifier.width(580.dp).background(tvSurfaceRP287(Color(0xFA101010)),RoundedCornerShape(24.dp)).padding(30.dp),verticalArrangement=Arrangement.spacedBy(18.dp)) {body()}}},scroll=true,width=460.dp) {
+        val endFocusRP89=remember {FocusRequester()}
+        LaunchedEffect(upcoming,nextEpisodeLoadingRP89,nextEpisodeErrorRP89) {withFrameNanos {};runCatching {endFocusRP89.requestFocus()}}
+                if(liteRP307) Text(tr("Terminaste este episodio","Episode finished").takeIf {request.item.type=="series"} ?: tr("Terminó la reproducción","Playback ended"),color=Color.White,fontSize=30.sp,fontWeight=tvHeadRP287)
                 upcoming?.let {next ->
                     Text("${tr("Siguiente","Next")}: S${next.displaySeason} · E${next.displayEpisode}",color=Muted,fontSize=22.sp,fontWeight=tvHeadRP287)
                     FocusButton(tr("Siguiente episodio","Next episode")+if(state.autoplayNext && !cancelAutoplay) " · ${countdown}s" else "",
@@ -3452,9 +3466,8 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 }
                 FocusButton(tr("Volver","Back"),modifier=Modifier.fillMaxWidth().then(if(upcoming==null && !nextEpisodeErrorRP89) Modifier.focusRequester(endFocusRP89) else Modifier)) {cancelAutoplay=true;onClose()}
             }
-        }
         if(!state.easyModeRP79 && request.momentEndMs<=0 && ended && state.playbackLoading==null && state.partyRole != PartyRole.GUEST && !rateAtEnd && !showQueue && !showPartyActions) {
-            if(mobilePlayer) {
+            if(!liteRP307) {
                 val queued=queueNext;val following=upcoming
                 val count=if(!cancelAutoplay && (queued!=null || state.autoplayNext)) " · ${countdown}s" else ""
                 val hidden=following!=null && state.hideEpisodeSpoilersRP20(request.item,following)
@@ -3470,7 +3483,8 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                     if(queued!=null) add(tr("Editar cola","Edit queue") to { cancelAutoplay=true;showQueue=true })
                     else if(randomMode) add(tr("Detener aleatorio","Stop shuffle") to { cancelAutoplay=true;state.stopRandomEpisodes() })
                 }
-                MobileEndRP279(request.item,card,start,others,recommendations,{item->cancelAutoplay=true; state.launch { state.open(item) }},{ cancelAutoplay=true; rateAtEnd=true },{ cancelAutoplay=true; onClose() }) { cancelAutoplay=true; onClose() }
+                if(!mobilePlayer) TvEndRP307(request.item,card,start,others,recommendations,{item->cancelAutoplay=true; state.launch { state.open(item) }},{ cancelAutoplay=true; rateAtEnd=true }) { cancelAutoplay=true; onClose() }
+                else MobileEndRP279(request.item,card,start,others,recommendations,{item->cancelAutoplay=true; state.launch { state.open(item) }},{ cancelAutoplay=true; rateAtEnd=true },{ cancelAutoplay=true; onClose() }) { cancelAutoplay=true; onClose() }
             } else PlayerMenuDialog(onDismissRequest={ cancelAutoplay=true; onClose() },properties=DialogProperties(usePlatformDefaultWidth=false)) {
                 Column(Modifier.width(850.dp).heightIn(max=600.dp).verticalScroll(rememberScrollState()).background(tvSurfaceRP287(Color(0xF00B0B0B)),RoundedCornerShape(20.dp)).padding(25.dp)) {
                     Text("${tr("Terminaste","You finished")} ${request.item.title}",color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287, lineHeight=31.sp)
@@ -3596,6 +3610,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
 @Composable
 private fun EpisodePickerOverlay(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     if(LocalMobileBrunioRP133.current) {MobileEpisodesRP133(state,request,onClose);return}
+    if(TvSkinRP287.on) {TvEpisodesPanelRP307(state,request,onClose);return}
     val details = state.details
     var episodeActions by remember {mutableStateOf<EpisodeSummary?>(null)}
     val closeFocus=remember { FocusRequester() }
@@ -3759,6 +3774,7 @@ private fun formatPosition(ms: Long): String {
 
 @Composable
 fun SourcePickerOverlay(state: AppState, selection: SourceSelection) {
+    if(TvSkinRP287.on) {TvSourcesRP307(state,selection);return}
     var addonFilter by remember(selection.item.cloudId,selection.season,selection.episode) {mutableStateOf("")}
     val groups=com.miflix.native2.data.SourcePickerGroupingRP259.groups(state.orderedSourceAddonsRP2(),selection.streams).toMutableList()
     val nativeId = com.miflix.native2.data.TvSourceLookup.NATIVE
@@ -3974,9 +3990,8 @@ private fun ActorCreditsDialog(person: CastMember, state: AppState, close: () ->
         catch(e: kotlinx.coroutines.CancellationException) { throw e }
         catch(e: Exception) { failure=e.message ?: tr("Error al cargar", "Unable to load") }
     }
-    Dialog(onDismissRequest=close, properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Column(Modifier.width(850.dp).heightIn(max=580.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp)) {
-            Text(person.name, color=Color.White, fontSize=26.sp,fontWeight=tvHeadRP287)
+    BoxRP307(person.name,close,old={body->Dialog(onDismissRequest=close, properties=DialogProperties(usePlatformDefaultWidth=false)) {Column(Modifier.width(850.dp).heightIn(max=580.dp).background(Panel,RoundedCornerShape(20.dp)).padding(24.dp)) {body()}}},width=640.dp) {
+            if(liteRP307) Text(person.name, color=Color.White, fontSize=26.sp,fontWeight=tvHeadRP287)
             FocusButton(tr("Cerrar", "Close")) { close() }
             if(credits==null) Text(failure ?: tr("Cargando…", "Loading…"),color=Color.White)
             if(credits?.isEmpty()==true) Text(tr("Sin títulos disponibles", "No titles available"),color=Muted)
@@ -3987,7 +4002,6 @@ private fun ActorCreditsDialog(person: CastMember, state: AppState, close: () ->
                 }
             }
         }
-    }
 }
 
 @Composable

@@ -87,9 +87,8 @@ private fun CustomFilterEditor(state: AppState,apply: (CustomCatalogFilter) -> U
     var error by remember { mutableStateOf("") }
     val first=remember { FocusRequester() }
     LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
-    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Column(Modifier.fillMaxWidth(.9f).heightIn(max=540.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            Text(tr("Combina tus filtros","Combine your filters"),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287)
+    BoxRP307(tr("Combina tus filtros","Combine your filters"),close,old={body->Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {Column(Modifier.fillMaxWidth(.9f).heightIn(max=540.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {body()}}},width=600.dp) {
+            if(liteRP307) Text(tr("Combina tus filtros","Combine your filters"),color=Color.White,fontSize=26.sp,fontWeight=tvHeadRP287)
             LazyColumn(Modifier.weight(1f,false),verticalArrangement=Arrangement.spacedBy(18.dp),contentPadding=PaddingValues(6.dp)) {
                 item { Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                     FocusButton(tr("Películas","Movies"),primary=draft.type=="movie",modifier=Modifier.focusRequester(first)) { if(draft.type!="movie") draft=draft.copy(type="movie",genre=null) }
@@ -127,7 +126,6 @@ private fun CustomFilterEditor(state: AppState,apply: (CustomCatalogFilter) -> U
                 FocusButton(tr("Cancelar","Cancel")) { close() }
             }
         }
-    }
     personRole?.let { role -> CatalogPersonPicker(state,role,select={ person ->
         draft=if(role=="actor") draft.copy(actor=person) else draft.copy(director=person);personRole=null
     },close={ personRole=null }) }
@@ -151,9 +149,8 @@ private fun CatalogPersonPicker(state: AppState,role: String,select: (CatalogPer
             finally { loading=false }
         }
     }
-    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Column(Modifier.width(720.dp).heightIn(max=530.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            Text(if(role=="actor") tr("Seleccionar actor","Choose actor") else tr("Seleccionar director","Choose director"),color=Color.White,fontSize=25.sp,fontWeight=tvHeadRP287)
+    BoxRP307(if(role=="actor") tr("Seleccionar actor","Choose actor") else tr("Seleccionar director","Choose director"),close,old={body->Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {Column(Modifier.width(720.dp).heightIn(max=530.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {body()}}}) {
+            if(liteRP307) Text(if(role=="actor") tr("Seleccionar actor","Choose actor") else tr("Seleccionar director","Choose director"),color=Color.White,fontSize=25.sp,fontWeight=tvHeadRP287)
             NativeTextField(query,{ query=it },tr("Buscar por nombre","Search by name"),modifier=Modifier.fillMaxWidth().focusRequester(first))
             if(loading) Text(tr("Buscando…","Searching…"),color=Muted)
             if(error.isNotBlank()) Text(noticeRP264(error),color=Color.White)
@@ -167,9 +164,8 @@ private fun CatalogPersonPicker(state: AppState,role: String,select: (CatalogPer
                 } }
                 if(!loading && rows.isEmpty() && query.trim().length>=2) item { Text(tr("Sin coincidencias; prueba otro nombre.","No matches; try another name."),color=Muted) }
             }
-            FocusButton(tr("Cerrar","Close")) { close() }
+            if(liteRP307) FocusButton(tr("Cerrar","Close")) { close() }
         }
-    }
 }
 
 @Composable
@@ -182,17 +178,15 @@ private fun CatalogGenrePicker(state: AppState,type: String,select: (CatalogGenr
         try { rows=state.tmdb.filterGenres(type) }
         catch(e: Exception) { if(e is CancellationException) throw e;error=e.message.orEmpty() }
     }
-    Dialog(onDismissRequest=close) {
-        Column(Modifier.width(470.dp).heightIn(max=510.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            Text(tr("Género","Genre"),color=Color.White,fontSize=25.sp,fontWeight=tvHeadRP287)
+    BoxRP307(tr("Género","Genre"),close,old={body->Dialog(onDismissRequest=close) {Column(Modifier.width(470.dp).heightIn(max=510.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {body()}}},width=400.dp) {
+            if(liteRP307) Text(tr("Género","Genre"),color=Color.White,fontSize=25.sp,fontWeight=tvHeadRP287)
             if(error.isNotBlank()) Text(noticeRP264(error),color=Color.White)
             LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(10.dp),contentPadding=PaddingValues(6.dp)) {
                 item { FocusButton(tr("Todos","All"),modifier=Modifier.focusRequester(first)) { select(null) } }
                 items(rows,key={it.id}) { genre -> FocusButton(genre.name,modifier=Modifier.fillMaxWidth()) { select(genre) } }
             }
-            FocusButton(tr("Cerrar","Close")) { close() }
+            if(liteRP307) FocusButton(tr("Cerrar","Close")) { close() }
         }
-    }
 }
 
 @Composable

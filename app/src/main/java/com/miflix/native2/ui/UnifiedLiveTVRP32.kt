@@ -196,7 +196,8 @@ internal fun UnifiedLiveTVRP32(state:AppState,modifier:Modifier=Modifier) {
         }
         }
     }
-    if(links.isNotEmpty()) Dialog(onDismissRequest={links=emptyList();chosen=null},properties=DialogProperties(usePlatformDefaultWidth=false)) {
+    if(links.isNotEmpty() && !liteRP307) ChannelLinksRP307(chosen?.channel?.name.orEmpty(),links,null,false,"",null,{links=emptyList();chosen=null}) {stream->chosen?.let {play(it,stream)}}
+    else if(links.isNotEmpty()) Dialog(onDismissRequest={links=emptyList();chosen=null},properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column((if(TvSkinRP287.on) Modifier.consumeOpeningPress().width(560.dp).heightIn(max=480.dp).tvPanelRP287() else Modifier.fillMaxSize().background(Bg)).padding(if(TvSkinRP287.on) 22.dp else 30.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Text(chosen?.channel?.name.orEmpty(),color=Color.White)
             FocusButton(tr("Cerrar","Close")) {links=emptyList();chosen=null}

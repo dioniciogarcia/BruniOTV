@@ -76,25 +76,27 @@ internal fun MobileIconRP133(name:String,modifier:Modifier=Modifier,tint:Color=C
 }
 
 internal fun Modifier.mobileGlassRP133(selected:Boolean=false,radius:Dp=16.dp)=
-    themeSurfaceRP181(selected,radius)
+    clip(RoundedCornerShape(radius)).background(if(selected) Color.White.copy(alpha=.18f) else MobileLookRP274.glass)
+        .border(1.dp,if(selected) Color.White.copy(alpha=.5f) else Color.Transparent,RoundedCornerShape(radius))
 
 @Composable
 internal fun MobileButtonRP133(label:String,icon:String?=null,modifier:Modifier=Modifier,selected:Boolean=false,enabled:Boolean=true,onLongClick:(()->Unit)?=null,click:()->Unit) {
-    Row(modifier.heightIn(min=46.dp).mobileGlassRP133(selected, if(ThemeRuntimeRP177.radius<40) 12.dp else 16.dp)
+    val ink=if(selected) MobileLookRP274.dark else Color.White
+    Row(modifier.heightIn(min=46.dp).clip(RoundedCornerShape(50)).background(if(selected) Color.White else MobileLookRP274.glass)
         .semantics {contentDescription=label;role=Role.Button}
         .then(if(onLongClick==null) Modifier.clickable(enabled=enabled,onClick=click) else Modifier.combinedClickable(enabled=enabled,onClick=click,onLongClick=onLongClick,onLongClickLabel=tr("Reproducir en reproductor externo","Play on an external player"))).padding(horizontal=14.dp,vertical=10.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.CenterHorizontally)) {
-        if(icon!=null) MobileIconRP133(icon,tint=if(enabled) Color.White else Muted)
+        if(icon!=null) MobileIconRP133(icon,tint=if(enabled) ink else ink.copy(alpha=.45f))
         // Chips in horizontal scrolling rows have unbounded width. A weighted
         // label receives no space there; measure the functional text naturally.
-        Text(label,color=if(enabled) Color.White else Muted,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+        Text(label,color=if(enabled) ink else ink.copy(alpha=.45f),fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 internal fun MobileIconButtonRP133(icon:String,label:String,modifier:Modifier=Modifier,selected:Boolean=false,click:()->Unit) {
     Box(modifier.size(46.dp).mobileGlassRP133(selected,50.dp).semantics {contentDescription=label;role=Role.Button}
-        .clickable(onClick=click),contentAlignment=Alignment.Center) {MobileIconRP133(icon,tint=if(selected) MobileTintRP133 else Color.White)}
+        .clickable(onClick=click),contentAlignment=Alignment.Center) {MobileIconRP133(icon,tint=Color.White)}
 }
 
 @Composable

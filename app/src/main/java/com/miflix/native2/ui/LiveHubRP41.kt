@@ -155,9 +155,8 @@ internal fun LiveHubRP41(state:AppState) {
     if(customChannelsRP45) CustomChannelsPanelRP45(state) {customChannelsRP45=false}
     if(configuring) {
         var manifest by remember {mutableStateOf(state.calendarLiveManifest("sports"))}
-        PlayerMenuDialog(onDismissRequest={configuring=false}) {
-            Column(Modifier.widthIn(max=600.dp).background(Panel,RoundedCornerShape(18.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text(tr("Fuente de deportes","Sports source"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)
+        BoxRP307(tr("Fuente de deportes","Sports source"),{configuring=false},old={body->PlayerMenuDialog(onDismissRequest={configuring=false}) {Column(Modifier.widthIn(max=600.dp).background(Panel,RoundedCornerShape(18.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {body()}}},scroll=true) {
+                if(liteRP307) Text(tr("Fuente de deportes","Sports source"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)
                 NativeTextField(manifest,{manifest=it},"https://…/manifest.json",modifier=Modifier.fillMaxWidth())
                 FocusButton(tr("Escanear QR desde el celular","Scan QR from phone")) {sportsQrRP71=true}
                 FocusButton(tr("Guardar","Save")) {
@@ -165,9 +164,8 @@ internal fun LiveHubRP41(state:AppState) {
                         SportsSourceRP71.save(context,manifest.trim());revision++;configuring=false
                     } else state.error=tr("Usa un manifest HTTPS válido.","Use a valid HTTPS manifest.")
                 }
-                FocusButton(tr("Cerrar","Close")) {configuring=false}
+                if(liteRP307) FocusButton(tr("Cerrar","Close")) {configuring=false}
             }
-        }
     }
     if(sportsQrRP71) SportsQrSheetRP71(state,{value ->SportsSourceRP71.save(context,value);revision++;configuring=false},{sportsQrRP71=false})
 }

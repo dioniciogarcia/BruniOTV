@@ -145,11 +145,10 @@ internal fun LocalCastHost(state: AppState) {
     if(state.localCastPairing) {
         var now by remember {mutableLongStateOf(System.currentTimeMillis())}
         LaunchedEffect(Unit) {while(true) {delay(1000);now=System.currentTimeMillis()} }
-        Dialog(onDismissRequest={state.localCastPairing=false}) {
-            val first=remember {FocusRequester()}
-            LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()} }
-            Column(Modifier.widthIn(max=620.dp).heightIn(max=510.dp).background(Panel,RoundedCornerShape(24.dp)).padding(24.dp).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text(tr("Conectar teléfono / PC","Connect phone / PC"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
+        BoxRP307(tr("Conectar teléfono / PC","Connect phone / PC"),{state.localCastPairing=false},old={body->Dialog(onDismissRequest={state.localCastPairing=false}) {Column(Modifier.widthIn(max=620.dp).heightIn(max=510.dp).background(Panel,RoundedCornerShape(24.dp)).padding(24.dp).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {body()}}},scroll=true,center=true) {
+        val first=remember {FocusRequester()}
+        LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()} }
+                if(liteRP307) Text(tr("Conectar teléfono / PC","Connect phone / PC"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
                 Text(tr("Solo en la misma red local (Wi-Fi o Ethernet). BruniO debe permanecer abierto. No disponible durante una sala ni en Infantil.","Same local network only (Wi-Fi or Ethernet). Keep BruniO open. Unavailable during a Party or in Kids."),color=Muted,fontSize=14.sp)
                 receiver?.let {server ->
                     Text(tr("Control remoto móvil","Mobile remote control"),color=Color.White,fontSize=19.sp)
@@ -167,9 +166,8 @@ internal fun LocalCastHost(state: AppState) {
                 Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                     FocusButton(tr("Nuevo enlace","New link"),modifier=Modifier.focusRequester(first)) {revision++}
                     FocusButton(tr("Desconectar","Disconnect")) {enabled=false;state.localCastPairing=false}
-                    FocusButton(tr("Cerrar","Close")) {state.localCastPairing=false}
+                    if(liteRP307) FocusButton(tr("Cerrar","Close")) {state.localCastPairing=false}
                 }
             }
-        }
     }
 }

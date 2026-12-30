@@ -42,15 +42,11 @@ import kotlinx.coroutines.delay
 
 @Composable
 internal fun LidomYoutubeQRSheetRP61(state:AppState,repo:LidomRepository,team:LidomTeam,saved:()->Unit,close:()->Unit) {
-    PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
-        BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
-            Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .82f else .49f).fillMaxHeight(.94f)
-                .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(18.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    BoxRP307(tr("Fuente de YouTube por QR","YouTube source by QR"),close,old={body->PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .82f else .49f).fillMaxHeight(.94f)
+                .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(18.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {body()}}}}) {
                 LidomYoutubePairingRP61(state,repo,team,saved,Modifier.weight(1f))
-                FocusButton(tr("Volver a fuentes","Back to sources")) {close()}
+                if(liteRP307) FocusButton(tr("Volver a fuentes","Back to sources")) {close()}
             }
-        }
-    }
 }
 
 @Composable

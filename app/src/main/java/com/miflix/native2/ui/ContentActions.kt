@@ -54,6 +54,21 @@ internal fun EpisodeActionsDialog(state: AppState,item: MediaSummary,ep: Episode
     val hidden=state.hideEpisodeSpoilersRP20(item,ep) && !reveal
     LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()} }
     fun play(block:suspend ()->Unit) {close();beforePlayback();state.launch {state.socialAction {state.stopRandomEpisodes();block()}}}
+    if(!liteRP307) {
+        val number=if(ep.absoluteEpisodeRP102>0) "E${ep.absoluteEpisodeRP102}" else tr("T","S")+ep.displaySeason+" E"+ep.displayEpisode
+        FrameRP307(if(hidden) tr("No visto","Not watched") else ep.title,close,subtitle=item.title+" · "+number+(if(!hidden && ep.rating>0) " · ★ %.1f".format(ep.rating) else ""),scroll=true) {
+            assistantNoticeRP157?.let {NoteRP307(it)}
+            NoteRP307(if(hidden) tr("Los detalles de este episodio están ocultos para evitar spoilers.","Episode details are hidden to avoid spoilers.") else ep.overview.ifBlank {tr("Sin sinopsis disponible.","Synopsis unavailable.")})
+            RowRP307(tr("Reproducir","Play"),"play") {play {state.playEpisode(ep)}}
+            RowRP307(tr("Elegir enlace","Play manually"),"link") {play {state.chooseEpisodeSources(ep)}}
+            RowRP307(tr("Desde el principio","Start from beginning"),"restart") {play {state.playEpisode(ep,true)}}
+            RowRP307(tr("Añadir a cola","Add to queue"),"queue") {state.enqueue(item,ep.season,ep.episode);close()}
+            RowRP307(tr("Marcar como visto","Mark as watched"),"check") {state.markWatched(item,ep.season,ep.episode);close()}
+            RowRP307(tr("Marcar temporada como vista","Mark season as watched"),"episodes") {close();state.launch {state.socialAction {state.markSeasonWatched(item,ep.season)}}}
+            if(hidden) RowRP307(tr("Mostrar detalles (spoilers)","Reveal details (spoilers)"),"eye") {reveal=true}
+        }
+        return
+    }
     PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
         BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress().background(Color.Black)) {
             val wide=maxWidth>=700.dp

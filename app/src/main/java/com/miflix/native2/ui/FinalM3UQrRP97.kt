@@ -42,15 +42,11 @@ import kotlinx.coroutines.delay
 
 @Composable
 internal fun FinalM3UQrRP97(state:AppState,saved:(String)->Unit,close:()->Unit) {
-    PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
-        BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
-            Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .82f else .49f).fillMaxHeight(.94f)
-                .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(18.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    BoxRP307(tr("Agregar lista por QR","Add playlist by QR"),close,old={body->PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .82f else .49f).fillMaxHeight(.94f)
+                .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(18.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {body()}}}}) {
                 FinalM3UPairingRP97(state,saved,Modifier.weight(1f))
-                FocusButton(tr("Volver","Back")) {close()}
+                if(liteRP307) FocusButton(tr("Volver","Back")) {close()}
             }
-        }
-    }
 }
 
 @Composable

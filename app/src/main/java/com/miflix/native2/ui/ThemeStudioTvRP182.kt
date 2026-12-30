@@ -34,16 +34,16 @@ internal fun ThemeStudioTvRP182(state:AppState,close:()->Unit) {
     val first=remember {FocusRequester()}
     LaunchedEffect(page) {withFrameNanos {};runCatching {first.requestFocus()}}
     Dialog(close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Column(Modifier.fillMaxWidth(.92f).fillMaxHeight(.92f).background(Bg,RoundedCornerShape(20.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth(.92f).fillMaxHeight(.92f).then(if(TvSkinRP287.on) Modifier.tvPanelRP287() else Modifier.background(Bg,RoundedCornerShape(20.dp))).padding(24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(tr("Estudio de temas","Theme Studio"),color=Color.White,fontSize=26.sp,fontWeight=FontWeight.Bold)
+                    Text(tr("Estudio de temas","Theme Studio"),color=Color.White,fontSize=26.sp,fontWeight=if(TvSkinRP287.on) FontWeight.SemiBold else FontWeight.Bold)
                     Text(tr("Colores suaves, botones limpios y espacio para tus historias.","Soft colors, clean buttons and room for your stories."),color=Muted,fontSize=13.sp)
                 }
                 FocusButton("×",onClick=close)
             }
             val active=ThemeStudioRP173.presets.firstOrNull {it.id==ThemeRuntimeRP177.id}
-            Text(tr("Activo: ","Active: ")+(active?.let {nameRP264(it.id,it.title)} ?: "BruniO"),color=Accent,fontSize=15.sp)
+            Text(tr("Activo: ","Active: ")+(active?.let {nameRP264(it.id,it.title)} ?: "BruniO"),color=if(TvSkinRP287.on) Color.White else Accent,fontSize=15.sp)
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val tileHeight=(maxHeight-12.dp)/2
             LazyVerticalGrid(GridCells.Fixed(3),modifier=Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp),verticalArrangement=Arrangement.spacedBy(12.dp),userScrollEnabled=false) {
@@ -77,7 +77,7 @@ internal fun ThemeStudioTvRP182(state:AppState,close:()->Unit) {
 internal fun AccentColorTvRP182(state:AppState,close:()->Unit) {
     var color by remember {mutableStateOf("#B792FF")}
     Dialog(close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Column(Modifier.widthIn(max=660.dp).background(Panel,RoundedCornerShape(20.dp)).padding(26.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.widthIn(max=660.dp).then(if(TvSkinRP287.on) Modifier.tvPanelRP287() else Modifier.background(Panel,RoundedCornerShape(20.dp))).padding(26.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             Text(tr("Color del selector","Focus color"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
             NativeTextField(color,{color=it.take(7)},"#RRGGBB")
             FocusButton(tr("Aplicar color","Apply color")) {

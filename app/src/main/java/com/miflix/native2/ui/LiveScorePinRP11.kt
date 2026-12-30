@@ -175,16 +175,14 @@ internal fun LiveScoreOverlayRP11(state:AppState) {
     }
     if(actions && current!=null && visible) {
         val unpinFocus=remember {FocusRequester()}
-        Dialog(onDismissRequest={actions=false}) {
-            Column(Modifier.consumeOpeningPress().width(300.dp).background(Panel,RoundedCornerShape(22.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                Text(tr("Marcadores en vivo","Live Scores"),color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
+        BoxRP307(tr("Marcadores en vivo","Live Scores"),{actions=false},old={body->Dialog(onDismissRequest={actions=false}) {Column(Modifier.consumeOpeningPress().width(300.dp).background(Panel,RoundedCornerShape(22.dp)).padding(22.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {body()}}},scroll=true,width=380.dp) {
+                if(liteRP307) Text(tr("Marcadores en vivo","Live Scores"),color=Color.White,fontSize=22.sp,fontWeight=FontWeight.Bold)
                 FocusButton(tr("Quitar marcador","Unpin"),modifier=Modifier.focusRequester(unpinFocus)) {pin.pin(null);actions=false;interacting=false;moving=false}
                 FocusButton(tr("Mover marcador","Move score")) {actions=false;interacting=false;moving=true}
                 FocusButton(tr("Ver partidos","Browse games")) {actions=false;interacting=false;state.showLiveScoresRP11=true}
-                FocusButton(tr("Cerrar","Close")) {actions=false}
-            }
-            LaunchedEffect(Unit) {withFrameNanos {};runCatching {unpinFocus.requestFocus()}}
-        }
+                if(liteRP307) FocusButton(tr("Cerrar","Close")) {actions=false}
+            
+        LaunchedEffect(Unit) {withFrameNanos {};runCatching {unpinFocus.requestFocus()}}}
     }
     if(state.showLiveScoresRP11 && !state.kidsMode) ScorePinManagerRP11(state,pin,onMove={
         state.showLiveScoresRP11=false;interacting=false;moving=true

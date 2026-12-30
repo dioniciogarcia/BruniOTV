@@ -55,11 +55,18 @@ internal fun LiveSportsLinksRP44(state:AppState,channel:LiveChannel,close:()->Un
                 }}
                 itemsIndexed(rows) {index,stream->
                     if(index>0) MobileLineRP277(Modifier.padding(horizontal=20.dp))
-                    MobileSourceRP279(stream,state.playerRequest?.takeIf {it.liveChannelId==channel.id}?.stream?.url==stream.url,null) {
+                    MobileSourceCardRP307(stream,state.playerRequest?.takeIf {it.liveChannelId==channel.id}?.stream?.url==stream.url,null) {
                         if(originalOwner==(state.session?.userId to state.activeProfile.id) && state.partyRole!=PartyRole.GUEST) select(stream)
                     }
                 }
             }
+        }
+        return
+    }
+    if(!liteRP307) {
+        ChannelLinksRP307(channel.name,rows,state.playerRequest?.takeIf {it.liveChannelId==channel.id}?.stream?.url,loading,
+            if(rows.isNotEmpty()) "" else if(failed) tr("No se pudieron obtener los enlaces.","Could not load links.") else tr("No hay enlaces disponibles.","No links available."),{retry++},close) {stream->
+            if(originalOwner==(state.session?.userId to state.activeProfile.id) && state.partyRole!=PartyRole.GUEST) select(stream)
         }
         return
     }

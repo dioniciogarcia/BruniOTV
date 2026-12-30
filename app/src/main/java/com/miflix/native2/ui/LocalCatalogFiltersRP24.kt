@@ -45,12 +45,12 @@ internal fun LocalCatalogFiltersRP24(state:AppState,key:String,rows:List<MediaSu
             val panelWidth=minOf(900.dp,(maxWidth-32.dp).coerceAtLeast(1.dp))
             val panelHeight=minOf(580.dp,(maxHeight-32.dp).coerceAtLeast(1.dp))
             Column(Modifier.consumeOpeningPress().width(panelWidth).height(panelHeight)
-                .background(tvSurfaceRP287(Color(0xFF090909)),RoundedCornerShape(24.dp))
-                .border(1.dp,Color(0xFF333333),RoundedCornerShape(24.dp)).padding(22.dp),
+                .then(if(liteRP307) Modifier.background(tvSurfaceRP287(Color(0xFF090909)),RoundedCornerShape(24.dp))
+                .border(1.dp,Color(0xFF333333),RoundedCornerShape(24.dp)) else Modifier.noticeRP307()).padding(22.dp),
                 verticalArrangement=Arrangement.spacedBy(16.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-                        Text(tr("TU CATÁLOGO · A TU MANERA","YOUR CATALOG · YOUR WAY"),color=Muted,fontSize=10.sp,lineHeight=13.sp,fontWeight=FontWeight.Bold)
+                        if(liteRP307) Text(tr("TU CATÁLOGO · A TU MANERA","YOUR CATALOG · YOUR WAY"),color=Muted,fontSize=10.sp,lineHeight=13.sp,fontWeight=FontWeight.Bold)
                         Text(tr("Filtros locales","Local filters"),color=Color.White,fontSize=26.sp,lineHeight=30.sp,fontWeight=FontWeight.Bold)
                     }
                     Text("$count / ${rows.size}",color=Color.White,fontSize=14.sp,lineHeight=18.sp,
@@ -117,8 +117,8 @@ internal fun LocalCatalogFiltersRP24(state:AppState,key:String,rows:List<MediaSu
 
 @Composable
 private fun LocalFilterSectionRP24(title:String,content:@Composable ColumnScope.()->Unit) {
-    Column(Modifier.fillMaxWidth().background(tvSurfaceRP287(Color(0xFF111111)),RoundedCornerShape(16.dp))
-        .border(1.dp,Color(0xFF282828),RoundedCornerShape(16.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+    Column((if(liteRP307) Modifier.fillMaxWidth().background(tvSurfaceRP287(Color(0xFF111111)),RoundedCornerShape(16.dp))
+        .border(1.dp,Color(0xFF282828),RoundedCornerShape(16.dp)) else Modifier.fillMaxWidth()).padding(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Text(title,color=Color.White,fontSize=15.sp,lineHeight=19.sp,fontWeight=FontWeight.Bold)
         content()
     }
@@ -126,6 +126,7 @@ private fun LocalFilterSectionRP24(title:String,content:@Composable ColumnScope.
 
 @Composable
 private fun LocalFilterChoiceRP24(label:String,selected:Boolean,modifier:Modifier=Modifier,onFocused:()->Unit,onClick:()->Unit) {
+    if(!liteRP307) {FocusButton((if(selected) "✓ " else "")+label,modifier,primary=selected,horizontalPadding=16.dp,onFocused={if(it) onFocused()},onClick=onClick);return}
     var focused by remember {mutableStateOf(false)}
     val active=actionFocusVisibleRP64(focused)
     Box(modifier.onFocusChanged {focused=it.isFocused;if(it.isFocused) onFocused()}.tvClick(onClick).clickable(onClick=onClick)

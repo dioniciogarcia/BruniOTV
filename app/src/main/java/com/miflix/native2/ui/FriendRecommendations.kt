@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -31,6 +32,21 @@ fun RecommendTitleDialog(state: AppState, item: MediaSummary, close: () -> Unit)
     var busy by remember { mutableStateOf(false) }
     var sent by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
+    if(!liteRP307) {
+        AskRP307(tr("Recomendar a amigos","Recommend to friends"),item.title+"\n"+(if(sent) tr("Recomendación guardada. Tus amigos ya pueden verla.","Recommendation saved. Your friends can now see it.")
+            else tr("Se agregará a tus recomendaciones, visibles para todos tus amigos aceptados.","Add this title to your recommendations, visible to all your accepted friends."))+if(message.isBlank()) "" else "\n"+noticeRP264(message),{if(!busy) close()}) {start->
+            if(!sent) AnswerRP307(if(busy) tr("Guardando…","Saving…") else tr("Recomendar","Recommend"),"share",Modifier.focusRequester(start),primary=true) {
+                if(!busy) scope.launch {
+                    busy=true
+                    try {state.recommendToFriends(item);sent=true}
+                    catch(e:Exception) {if(e is CancellationException) throw e;message=e.message.orEmpty()}
+                    finally {busy=false}
+                }
+            }
+            AnswerRP307(if(sent) tr("Listo","Done") else tr("Ahora no","Not now"),if(sent) "check" else "close") {if(!busy) close()}
+        }
+        return
+    }
     val first=remember { FocusRequester() }
     LaunchedEffect(sent) { withFrameNanos { }; first.requestFocus() }
     PlayerMenuDialog(onDismissRequest={ if(!busy) close() }) {
@@ -69,8 +85,36 @@ fun FriendRecommendationsDialog(state: AppState, owner: String?=null, ownerName:
         finally { busy=false }
     }
     LaunchedEffect(account) { refresh() }
-    LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
+    if(liteRP307) LaunchedEffect(Unit) { withFrameNanos { };first.requestFocus() }
     val visible=rows.filter { if(owner!=null) it.owner==owner else !mine || it.owner==account }
+    if(!liteRP307) {
+        FrameRP307(if(ownerName!=null) tr("Recomendaciones de ","Recommendations by ")+ownerName else tr("Recomendaciones de amigos","Friends' recommendations"),close,width=520.dp) {
+            if(owner==null) TabsRP307(listOf("all" to tr("Todas","All"),"mine" to tr("Mis recomendaciones","My recommendations")),if(mine) "mine" else "all") {mine=it=="mine"}
+            LazyColumn(Modifier.weight(1f)) {
+                item {RowRP307(if(busy) tr("Cargando…","Loading…") else tr("Actualizar","Refresh"),"refresh") {scope.launch {refresh()}}}
+                if(message.isNotBlank()) item {NoteRP307(noticeRP264(message))}
+                if(!busy && visible.isEmpty()) item {NoteRP307(tr("Aún no hay recomendaciones. Puedes agregar una desde la ficha de una película o serie.","No recommendations yet. Add one from a movie or series details page."))}
+                items(visible,key={it.owner+":"+it.cloud}) {row->Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
+                    RowRP307(row.title,detail=if(row.owner==account) tr("Recomendado por ti","Recommended by you") else tr("Recomendado por @","Recommended by @")+row.nickname,modifier=Modifier.weight(1f),
+                        lead={AsyncImage(row.poster,null,Modifier.size(48.dp,72.dp).clip(RoundedCornerShape(8.dp)),contentScale=ContentScale.Crop)}) {if(!busy) {
+                        busy=true
+                        state.launch {
+                            try {state.openRecommendation(row.cloud);close()}
+                            catch(e:Exception) {if(e is CancellationException) throw e;message=e.message.orEmpty()}
+                            finally {busy=false}
+                        }
+                    }}
+                    if(row.owner==account) IconRP307("trash",tr("Quitar","Remove")) {if(!busy) scope.launch {
+                        busy=true
+                        try {state.removeFriendRecommendation(row.cloud);rows=rows.filterNot {it.owner==row.owner && it.cloud==row.cloud}}
+                        catch(e:Exception) {if(e is CancellationException) throw e;message=e.message.orEmpty()}
+                        finally {busy=false}
+                    }}
+                }}
+            }
+        }
+        return
+    }
     PlayerMenuDialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Column(Modifier.fillMaxWidth(.9f).widthIn(max=850.dp).heightIn(max=540.dp).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             Text(if(ownerName!=null) tr("Recomendaciones de ","Recommendations by ")+ownerName else tr("Recomendaciones de amigos","Friends' recommendations"),color=Color.White,fontSize=25.sp,fontWeight=tvHeadRP287)

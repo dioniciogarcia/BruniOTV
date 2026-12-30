@@ -63,10 +63,8 @@ internal fun AssistantEntryRP156(state:AppState,close:()->Unit,submit:(String)->
     DisposableEffect(Unit) {onDispose {ime?.hide()}}
     BackHandler(onBack=close)
     // Overlay only: the current destination and its scroll/focus state remain mounted.
-    androidx.compose.ui.window.Dialog(onDismissRequest=close,properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {
-    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopEnd) {
-        Column(Modifier.padding(top=76.dp,end=24.dp).width(440.dp).background(tvSurfaceRP287(Color(0xff101010)),RoundedCornerShape(20.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {Text(tr("✦ Asistente de BruniO","✦ BruniO Assistant"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f));FocusButton("×",onClick=close)}
+    BoxRP307(tr("Asistente de BruniO","BruniO Assistant"),close,old={body->androidx.compose.ui.window.Dialog(onDismissRequest=close,properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false,decorFitsSystemWindows=false)) {Box(Modifier.fillMaxSize(),contentAlignment=Alignment.TopEnd) {Column(Modifier.padding(top=76.dp,end=24.dp).width(440.dp).background(tvSurfaceRP287(Color(0xff101010)),RoundedCornerShape(20.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {body()}}}},width=420.dp) {
+            if(liteRP307) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {Text(tr("✦ Asistente de BruniO","✦ BruniO Assistant"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f));FocusButton("×",onClick=close)}
             if(keyboard) BasicTextField(text,{text=it.take(500)},modifier=Modifier.fillMaxWidth().focusRequester(focus).background(Color(0xff242424),RoundedCornerShape(12.dp)).padding(16.dp),textStyle=TextStyle(color=Color.White,fontSize=18.sp),cursorBrush=SolidColor(Color.White),singleLine=true,keyboardOptions=KeyboardOptions(imeAction=ImeAction.Search),keyboardActions=KeyboardActions(onSearch={finish(text)},onDone={finish(text)}))
             Text(status.ifBlank {if(listening) tr("Escuchando…","Listening…") else tr("Pide una búsqueda o una función de la app.","Ask for a search or an app action.")},color=Muted,fontSize=14.sp)
             Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -75,6 +73,4 @@ internal fun AssistantEntryRP156(state:AppState,close:()->Unit,submit:(String)->
                 if(!keyboard) FocusButton(tr("Teclado","Keyboard")) {keyboard=true}
             }
         }
-    }
-    }
 }

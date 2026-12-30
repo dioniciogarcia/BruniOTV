@@ -70,12 +70,10 @@ internal fun TorBoxKeyQrRP76(state:AppState,received:(String)->Unit,close:()->Un
         } catch(_:Exception) {message=tr("No se pudo abrir el QR. Vuelve a intentarlo.","Could not open the QR. Try again.")}
         onDispose {alive.set(false);server?.close()}
     }
-    PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
-        BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
-            Column(Modifier.align(Alignment.Center).widthIn(max=620.dp).fillMaxWidth(.9f).heightIn(max=maxHeight*.94f)
+    BoxRP307(tr("TorBox · API key por QR","TorBox · API key via QR"),close,old={body->PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {Column(Modifier.align(Alignment.Center).widthIn(max=620.dp).fillMaxWidth(.9f).heightIn(max=maxHeight*.94f)
                 .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(22.dp)).verticalScroll(rememberScrollState()).padding(24.dp),
-                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                Text(tr("TorBox · API key por QR","TorBox · API key via QR"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
+                horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)) {body()}}}},scroll=true,center=true) {
+                if(liteRP307) Text(tr("TorBox · API key por QR","TorBox · API key via QR"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
                 Text(tr("Escanea y pega tu clave desde el celular. Ambos dispositivos deben estar en la misma red local.",
                     "Scan and paste your key from your phone. Both devices must use the same local network."),color=Muted,fontSize=14.sp)
                 receiver?.let {server ->
@@ -86,10 +84,8 @@ internal fun TorBoxKeyQrRP76(state:AppState,received:(String)->Unit,close:()->Un
                 }
                 if(message.isNotBlank()) Text(message,color=Color.White,fontSize=14.sp)
                 FocusButton(tr("Nuevo QR","New QR")) {revision++}
-                FocusButton(tr("Volver a Ajustes","Back to Settings"),onClick=close)
+                if(liteRP307) FocusButton(tr("Volver a Ajustes","Back to Settings"),onClick=close)
                 Text(tr("Solo rellena el campo de la TV. No guarda ni activa el motor hasta que tú lo decidas. No usa Supabase.",
                     "Only fills the TV field. It does not save or enable the engine until you choose to. No Supabase calls."),color=Muted,fontSize=12.sp)
             }
-        }
-    }
 }

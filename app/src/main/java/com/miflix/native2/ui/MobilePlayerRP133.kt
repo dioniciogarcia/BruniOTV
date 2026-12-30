@@ -180,6 +180,7 @@ internal fun MobileTracksRP133(menu:String,player:Player,tracks:Tracks,speed:Flo
             } else {
                 val type=if(tab=="audio") C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT
                 val groups=tracks.groups.filter {it.type==type}
+                val attached=AttachedSubtitlesRP307(player)
                 if(type==C.TRACK_TYPE_TEXT) item {MobileChoiceRP279(tr("Desactivados","Off"),selected=groups.none {it.isSelected}) {player.trackSelectionParameters=player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(type,true).build();close()}}
                 var listed=0
                 groups.forEach {group->
@@ -189,7 +190,9 @@ internal fun MobileTracksRP133(menu:String,player:Player,tracks:Tracks,speed:Flo
                         val number=listed++
                         item {
                             val supported=group.isTrackSupported(index,true)
-                            val (title,detail)=MobilePlayerFormatRP279.track(format.label,format.language,format.channelCount,number,ui)
+                            val outside=type==C.TRACK_TYPE_TEXT && attached.has(format.label)
+                            val (title,about)=MobilePlayerFormatRP279.track(format.label?.removePrefix("BruniO · "),format.language,format.channelCount,number,ui)
+                            val detail=listOf(soundNameRP307(format),about,if(type!=C.TRACK_TYPE_TEXT) "" else if(outside) tr("Subtítulo externo","External subtitle") else tr("En el archivo","In this file")).filter {it.isNotBlank()}.joinToString(" · ")
                             MobileChoiceRP279(title,if(supported) detail else if(tablet) tr("No compatible con esta tableta","Not supported on this tablet") else tr("No compatible con este celular","Not supported on this phone"),group.isTrackSelected(index),supported) {
                                 val current=player.currentTracks.groups.firstOrNull {it.mediaTrackGroup==group.mediaTrackGroup}
                                 if(current!=null && index<current.length) player.trackSelectionParameters=player.trackSelectionParameters.buildUpon()
@@ -201,7 +204,7 @@ internal fun MobileTracksRP133(menu:String,player:Player,tracks:Tracks,speed:Flo
                 if(type==C.TRACK_TYPE_AUDIO && listed==0) item {MobileNoteRP276(tr("No hay pistas disponibles en este enlace todavía.","No tracks available in this link yet."),Modifier.padding(horizontal=20.dp))}
                 if(type==C.TRACK_TYPE_TEXT) {
                     if(loading) item {MobileNoteRP276(tr("Buscando subtítulos…","Loading subtitles…"),Modifier.padding(horizontal=20.dp))}
-                    items(external,key={it.url}) {sub->MobileChoiceRP279(sub.label,tr("Subtítulo externo","External subtitle")) {onExternal(sub);close()}}
+                    items(external.filterNot {attached.uses(it.url)},key={it.url}) {sub->MobileChoiceRP279(sub.label,tr("Subtítulo externo","External subtitle")) {onExternal(sub);close()}}
                     item {MobileDividerRP278()}
                     item {MobileChoiceRP279(tr("Autosync · Detectar retraso","Autosync · Detect delay"),if(autoSyncBusyRP206) tr("Analizando…","Analyzing…") else autoSyncStatusRP206,enabled=!autoSyncBusyRP206,icon="refresh") {onAutoSyncRP206()}}
                     item {MobileChoiceRP279(tr("Sincronización manual","Manual subtitle timing"),icon="clock") {close();onTiming()}}
@@ -219,69 +222,6 @@ private fun MobileSpeedsRP279(speed:Float,choose:(Float)->Unit) {
             Box(Modifier.weight(1f).heightIn(min=46.dp).clip(CircleShape).background(if(on) Color.White else MobileLookRP274.glass).clickable(role=Role.Button) {choose(value)}.semantics {selected=on},contentAlignment=Alignment.Center) {
                 Text(MobilePlayerFormatRP279.speed(value),color=if(on) MobileLookRP274.dark else Color.White,fontSize=14.sp*(1f/LocalDensity.current.fontScale.coerceAtLeast(1f)),fontWeight=FontWeight.SemiBold,maxLines=1)
             }
-        }
-    }
-}
-
-/** One playable link: tapping it plays, the arrow saves it. */
-@Composable
-internal fun MobileSourceRP279(stream:StreamChoice,playing:Boolean,download:(()->Unit)?,play:()->Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClickLabel=tr("Reproducir","Play"),role=Role.Button,onClick=play).padding(start=20.dp,end=9.dp,top=11.dp,bottom=11.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
-            if(playing) Text(tr("Reproduciendo ahora","Playing now"),color=MobileLookRP274.progress,fontSize=13.sp,lineHeight=17.sp,fontWeight=FontWeight.Medium)
-            Text(stream.name.ifBlank {tr("Fuente","Source")},color=Color.White,fontSize=16.sp,lineHeight=21.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.01).em)
-            if(stream.title.isNotBlank()) Text(stream.title,color=MobileLookRP274.soft,fontSize=13.sp,lineHeight=18.sp,maxLines=4,overflow=TextOverflow.Ellipsis)
-        }
-        if(playing) Box(Modifier.size(44.dp),contentAlignment=Alignment.Center) {MobileGlyphRP274("check")}
-        if(download!=null) MobileGlyphButtonRP274("download",tr("Descargar archivo","Download file"),click=download)
-    }
-}
-
-/** Native cached releases: explicit tap-to-play and expandable original release metadata. */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun MobileNativeSourceCard(stream:StreamChoice,playing:Boolean,download:(()->Unit)?,play:()->Unit) {
-    val info=remember(stream) {NativeCards.info(stream)}
-    var expanded by remember(stream.url) {mutableStateOf(false)}
-    val shape=RoundedCornerShape(14.dp)
-    Column(Modifier.padding(horizontal=20.dp,vertical=5.dp).fillMaxWidth().clip(shape)
-        .background(Color.White.copy(alpha=.055f)).border(1.dp,if(playing) MobileLookRP274.progress else MobileLookRP274.line,shape)) {
-        Row(Modifier.fillMaxWidth().clickable(onClickLabel=tr("Reproducir","Play"),role=Role.Button,onClick=play)
-            .padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
-                FlowRow(horizontalArrangement=Arrangement.spacedBy(7.dp),verticalArrangement=Arrangement.spacedBy(5.dp),
-                    itemVerticalAlignment=Alignment.CenterVertically) {
-                    if(info.qualityLabel.isNotBlank()) Box(Modifier.clip(RoundedCornerShape(5.dp)).background(Color.White)
-                        .padding(horizontal=8.dp,vertical=3.dp)) {
-                        Text(info.qualityLabel,color=Color.Black,fontSize=14.sp,fontWeight=FontWeight.Bold)
-                    }
-                    if(info.sizeLabel.isNotBlank()) Text(info.sizeLabel,color=Color.White,fontSize=15.sp,fontWeight=FontWeight.SemiBold)
-                    if(info.source.isNotBlank()) Text(info.source,color=MobileLookRP274.soft,fontSize=12.sp)
-                }
-                Text(info.title,color=MobileLookRP274.ink,fontSize=13.sp,lineHeight=18.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
-                val tags=info.video+info.audio+info.languages
-                if(tags.isNotEmpty()) FlowRow(horizontalArrangement=Arrangement.spacedBy(5.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-                    tags.forEach { tag->
-                        Text(tag,color=MobileLookRP274.ink,fontSize=11.sp,lineHeight=15.sp,modifier=Modifier
-                            .clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha=.08f))
-                            .padding(horizontal=6.dp,vertical=3.dp))
-                    }
-                }
-                if(playing) Text(tr("Reproduciendo ahora","Playing now"),color=MobileLookRP274.progress,fontSize=12.sp)
-            }
-            if(playing) MobileGlyphRP274("check",tint=MobileLookRP274.progress,size=20.dp)
-            else MobileGlyphRP274("play",size=20.dp)
-        }
-        Row(Modifier.fillMaxWidth().padding(start=12.dp,end=4.dp),verticalAlignment=Alignment.CenterVertically) {
-            Box(Modifier.weight(1f).heightIn(min=44.dp).clickable(role=Role.Button) {expanded=!expanded},
-                contentAlignment=Alignment.CenterStart) {
-                Text(if(expanded) tr("Ocultar nombre original","Hide original release") else tr("Ver nombre original","View original release"),
-                    color=MobileLookRP274.soft,fontSize=12.sp)
-            }
-            if(download!=null) MobileGlyphButtonRP274("download",tr("Descargar archivo","Download file"),click=download)
-        }
-        if(expanded) {
-            Text(info.release,color=MobileLookRP274.soft,fontSize=12.sp,lineHeight=17.sp,modifier=Modifier.padding(start=12.dp,end=12.dp,bottom=12.dp))
         }
     }
 }
@@ -314,8 +254,6 @@ internal fun MobileSourcesRP133(state:AppState,selection:SourceSelection) {
                 NativeCards.Sort.SIZE_DESC.name to tr("Mayor tamaño","Largest"),
                 NativeCards.Sort.SIZE_ASC.name to tr("Menor tamaño","Smallest")
             ),sort.name,20.dp,small=true) {sort=NativeCards.Sort.valueOf(it)}
-            Text(tr("TorBox · Datos según el nombre del archivo","TorBox · Tags based on release name"),
-                color=MobileLookRP274.soft,fontSize=11.sp,modifier=Modifier.padding(horizontal=20.dp))
         }
         nativeStatusRP297(selection)?.let {reason->
             MobileNoteRP276(reason,Modifier.padding(horizontal=20.dp))
@@ -327,15 +265,11 @@ internal fun MobileSourcesRP133(state:AppState,selection:SourceSelection) {
         else if(selection.incomplete && selection.item.type in listOf("movie","series")) MobilePillRP274(tr("Actualizar enlaces","Refresh links"),Modifier.padding(horizontal=20.dp).fillMaxWidth(),"refresh",primary=false) {state.launch {state.refreshPlaybackLinks(selection)}}
         LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(top=4.dp,bottom=14.dp)) {
             if(visible.isEmpty() && !selection.loading && !((addon.isEmpty() || addon==NativeCards.ADDON) && nativeStatusRP297(selection)!=null)) item {MobileNoteRP276(tr("Este add-on no devolvió enlaces para este contenido.","This add-on returned no sources for this title."),Modifier.padding(horizontal=20.dp))}
-            itemsIndexed(visible,key={index,it->index.toString()+it.url}) {index,stream->
+            itemsIndexed(visible,key={index,it->index.toString()+it.url}) {_,stream->
                 val current=playing!=null && (stream.url==playing.url || stream.url==playing.sourceUrl)
                 val download:(()->Unit)?=null
                 val play:()->Unit={state.launch {if(owner==state.localExtrasScope()) state.playSelectedSource(selection,stream)}}
-                if(vod && NativeCards.native(stream)) MobileNativeSourceCard(stream,current,download,play)
-                else {
-                    if(index>0) MobileLineRP277(Modifier.padding(horizontal=20.dp))
-                    MobileSourceRP279(stream,current,download,play)
-                }
+                MobileSourceCardRP307(stream,current,download,play=play)
             }
         }
     }
@@ -344,6 +278,7 @@ internal fun MobileSourcesRP133(state:AppState,selection:SourceSelection) {
 @Composable
 internal fun MobileEpisodesRP133(state:AppState,request:PlayerRequest,close:()->Unit) {
     val list=rememberLazyListState()
+    EpisodesStartRP307(state,request)
     // Opens at the episode being watched instead of the first one.
     LaunchedEffect(state.currentSeason,state.episodes.size) {
         val index=state.episodes.indexOfFirst {it.season==request.season && it.episode==request.episode}
@@ -357,9 +292,9 @@ internal fun MobileEpisodesRP133(state:AppState,request:PlayerRequest,close:()->
             if(state.episodes.isEmpty()) item {MobileNoteRP276(tr("Cargando episodios…","Loading episodes…"),Modifier.padding(horizontal=20.dp))}
             items(state.episodes,key={"${it.season}:${it.episode}"}) {ep->
                 val current=ep.season==request.season && ep.episode==request.episode
-                val watched=state.episodeWatched(request.item,ep)
-                val percent=MobileDetailFormatRP275.episodeProgress(state.progress,request.item.cloudId,ep).takeIf {!watched && MobileDetailFormatRP275.unfinished(it)}?.percent
-                Row(Modifier.fillMaxWidth().background(if(current) Color.White.copy(alpha=.07f) else Color.Transparent).clickable(onClickLabel=tr("Reproducir","Play"),role=Role.Button) {close();state.launch {state.switchPlayerEpisode(ep)}}
+                val (watched,percent,left)=episodeMarkRP307(state,request.item,ep)
+                val hidden=!current && state.hideEpisodeSpoilersRP20(request.item,ep)
+                Row(Modifier.fillMaxWidth().background(if(current) Color.White.copy(alpha=.07f) else Color.Transparent).clickable(onClickLabel=tr("Reproducir","Play"),role=Role.Button) {close();if(!current) state.launch {state.switchPlayerEpisode(ep)}}
                     .semantics {selected=current}.padding(horizontal=20.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                     Box(Modifier.width(if(tablet) 148.dp else 112.dp).aspectRatio(16f/9f).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha=.06f))) {
                         AsyncImage(ep.still,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
@@ -369,8 +304,10 @@ internal fun MobileEpisodesRP133(state:AppState,request:PlayerRequest,close:()->
                     }
                     Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
                         Text("${MobileDetailFormatRP275.number(ep)}. ${ep.title}",color=Color.White,fontSize=if(tablet) 16.sp else 15.sp,lineHeight=if(tablet) 21.sp else 20.sp,fontWeight=if(current) FontWeight.SemiBold else FontWeight.Medium,maxLines=3,overflow=TextOverflow.Ellipsis)
-                        val note=if(current) tr("Reproduciendo ahora","Playing now") else if(watched) tr("Visto","Watched") else if(ep.runtimeMinutesRP150>0) "${ep.runtimeMinutesRP150} min" else ""
+                        val note=listOfNotNull(if(current) tr("Reproduciendo ahora","Playing now") else if(watched) tr("Visto","Watched") else null,
+                            left?.let {tr("Quedan $it min","$it min left")} ?: ep.runtimeMinutesRP150.takeIf {it>0}?.let {"$it min"}).joinToString(" · ")
                         if(note.isNotBlank()) Text(note,color=if(current) MobileLookRP274.progress else MobileLookRP274.soft,fontSize=13.sp,lineHeight=17.sp)
+                        if(!hidden && ep.overview.isNotBlank()) Text(ep.overview,color=MobileLookRP274.soft,fontSize=13.sp,lineHeight=17.sp,maxLines=2,overflow=TextOverflow.Ellipsis)
                     }
                     if(watched && !current) MobileGlyphRP274("check",tint=MobileLookRP274.soft,size=18.dp)
                 }

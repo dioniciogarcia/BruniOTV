@@ -92,10 +92,9 @@ fun AvatarPickerDialog(selected: String?, choose: (String) -> Unit, close: () ->
         initialFirstVisibleItemIndex=categories.indexOfFirst { it.first==category }.coerceAtLeast(0))
     LaunchedEffect(Unit) { withFrameNanos { };runCatching { menuFocus.requestFocus() } }
     LaunchedEffect(category) { grid.scrollToItem(0) }
-    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Column(Modifier.widthIn(max=820.dp).fillMaxWidth(.94f).height(440.dp)
-            .background(Panel,RoundedCornerShape(22.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+    BoxRP307(tr("Editar foto del perfil","Edit profile picture"),close,old={body->Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {Column(Modifier.widthIn(max=820.dp).fillMaxWidth(.94f).height(440.dp)
+            .background(Panel,RoundedCornerShape(22.dp)).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {body()}}},width=680.dp) {
+            if(liteRP307) Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
                 Text(tr("Editar foto del perfil","Edit profile picture"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287,modifier=Modifier.weight(1f))
                 FocusButton(tr("Cerrar","Close"),horizontalPadding=14.dp) { close() }
             }
@@ -108,7 +107,7 @@ fun AvatarPickerDialog(selected: String?, choose: (String) -> Unit, close: () ->
                     }
                 }
                 Column(Modifier.weight(1f).fillMaxHeight(),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                    Text(categories.firstOrNull {it.first==category}?.second.orEmpty(),color=Accent,fontSize=18.sp)
+                    Text(categories.firstOrNull {it.first==category}?.second.orEmpty(),color=if(liteRP307) Accent else Color.White,fontSize=18.sp)
                     if(category=="custom") {
                         selected?.takeIf { it.startsWith("https://") }?.let { url ->
                             ProfileAvatar(Profile("custom-preview","Custom",avatarValue=url),Modifier.size(112.dp))
@@ -146,7 +145,6 @@ fun AvatarPickerDialog(selected: String?, choose: (String) -> Unit, close: () ->
                 }
             }
         }
-    }
 }
 
 fun avatarLabel(key: String): String = when(key) {
@@ -192,14 +190,12 @@ fun AvatarUploadDialog(state: AppState) {
             }
         }
     }
-    Dialog(onDismissRequest=state::closeAvatarUpload) {
-        Column(Modifier.width(440.dp).background(Panel,RoundedCornerShape(24.dp)).padding(24.dp),
-            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {
-            Text(tr("Tu avatar","Your avatar")+" · "+profile.name,color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
+    BoxRP307(tr("Tu avatar","Your avatar")+" · "+profile.name,state::closeAvatarUpload,old={body->Dialog(onDismissRequest=state::closeAvatarUpload) {Column(Modifier.width(440.dp).background(Panel,RoundedCornerShape(24.dp)).padding(24.dp),
+            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(16.dp)) {body()}}},scroll=true,center=true) {
+            if(liteRP307) Text(tr("Tu avatar","Your avatar")+" · "+profile.name,color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
             state.avatarUploadRequest?.let { QrCode(it.url,220.dp) }
             Text(noticeRP264(state.avatarUploadStatus),color=Color.White,fontSize=15.sp)
             FocusButton(tr("Nuevo QR","New QR")) { state.launch { state.socialAction { state.startAvatarUpload(profile) } } }
-            FocusButton(tr("Cerrar","Close")) { state.closeAvatarUpload() }
+            if(liteRP307) FocusButton(tr("Cerrar","Close")) { state.closeAvatarUpload() }
         }
-    }
 }

@@ -25,9 +25,8 @@ internal fun TvSystemInputRP143(initial:String,submit:(String)->Unit,phone:()->U
     val latestSubmit by rememberUpdatedState(submit)
     fun finish() {editor?.let {latestSubmit(it.text.toString().take(256))}}
     DisposableEffect(Unit) {onDispose {editor?.let {(it.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)?.hideSoftInputFromWindow(it.windowToken,0)};editor=null}}
-    Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {
-        Column(Modifier.widthIn(max=620.dp).fillMaxWidth(.88f).heightIn(max=460.dp).verticalScroll(rememberScrollState()).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-            Text(tr("Buscar con el teclado del sistema","Search with the system keyboard"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)
+    BoxRP307(tr("Buscar con el teclado del sistema","Search with the system keyboard"),close,old={body->Dialog(onDismissRequest=close,properties=DialogProperties(usePlatformDefaultWidth=false)) {Column(Modifier.widthIn(max=620.dp).fillMaxWidth(.88f).heightIn(max=460.dp).verticalScroll(rememberScrollState()).background(Panel,RoundedCornerShape(22.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {body()}}},scroll=true) {
+            if(liteRP307) Text(tr("Buscar con el teclado del sistema","Search with the system keyboard"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287)
             Text(tr("Con el campo seleccionado, usa el dictado del teclado si está disponible. Si el botón del mando abre Alexa, puedes escribir o usar el QR del celular.","With the field selected, use keyboard dictation if available. If the remote button opens Alexa, type or use your phone's QR keyboard."),color=Muted,fontSize=14.sp)
             AndroidView(factory={context->EditText(context).apply {
                 setSingleLine(true);setTextColor(android.graphics.Color.WHITE);setHintTextColor(android.graphics.Color.LTGRAY)
@@ -42,8 +41,7 @@ internal fun TvSystemInputRP143(initial:String,submit:(String)->Unit,phone:()->U
             Row(horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 FocusButton(tr("Buscar","Search"),primary=true) {finish()}
                 FocusButton(tr("Usar celular · QR","Use phone · QR"),onClick=phone)
-                FocusButton(tr("Cerrar","Dismiss"),onClick=close)
+                if(liteRP307) FocusButton(tr("Cerrar","Dismiss"),onClick=close)
             }
         }
-    }
 }

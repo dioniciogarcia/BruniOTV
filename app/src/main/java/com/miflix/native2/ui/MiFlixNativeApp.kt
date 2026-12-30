@@ -384,16 +384,15 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
             AvatarUploadDialog(state)
             PartyRequestPopup(state)
         }
+        if(mobileRP133) ShareSheetRP307()
         if(state.partyClosedNotice) {
-            Dialog(onDismissRequest={ state.partyClosedNotice=false }) {
-                val confirm=remember { FocusRequester() }
-                LaunchedEffect(Unit) { withFrameNanos { };confirm.requestFocus() }
-                Column(Modifier.width(480.dp).background(Color(0xFF252525),RoundedCornerShape(20.dp)).padding(28.dp),
-                    verticalArrangement=Arrangement.spacedBy(22.dp)) {
-                    Text(tr("La sala fue cerrada","The party was closed"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
+            BoxRP307(tr("La sala fue cerrada","The party was closed"),{ state.partyClosedNotice=false },old={body->Dialog(onDismissRequest={ state.partyClosedNotice=false }) {Column(Modifier.width(480.dp).background(Color(0xFF252525),RoundedCornerShape(20.dp)).padding(28.dp),
+                    verticalArrangement=Arrangement.spacedBy(22.dp)) {body()}}},scroll=true,width=380.dp) {
+        val confirm=remember { FocusRequester() }
+        LaunchedEffect(Unit) { withFrameNanos { };confirm.requestFocus() }
+                    if(liteRP307) Text(tr("La sala fue cerrada","The party was closed"),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287)
                     FocusButton("OK",modifier=Modifier.focusRequester(confirm)) { state.partyClosedNotice=false }
                 }
-            }
         }
         var heldErrorRP143 by remember {mutableStateOf<String?>(null)}
         val incomingErrorRP143=state.error
@@ -405,24 +404,22 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
                     delay(if(mobileRP133) 5000 else com.miflix.native2.data.TvInputPolicyRP143.ERROR_VISIBLE_MS)
                     dismissErrorRP143(message)
                 }
-                Dialog(onDismissRequest={ dismissErrorRP143(message) },
-                    properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {
-                    val dismissFocus=remember { FocusRequester() }
-                    LaunchedEffect(Unit) { withFrameNanos { };runCatching { dismissFocus.requestFocus() } }
-                    Column(Modifier.widthIn(max=620.dp).fillMaxWidth(.85f)
+                BoxRP307(tr("No se pudo completar","Could not complete"),{ dismissErrorRP143(message) },old={body->Dialog(onDismissRequest={ dismissErrorRP143(message) },
+                    properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)) {Column(Modifier.widthIn(max=620.dp).fillMaxWidth(.85f)
                         .background(Color(0xFF381B22),RoundedCornerShape(18.dp)).padding(24.dp),
-                        verticalArrangement=Arrangement.spacedBy(16.dp)) {
-                        Text(tr("No se pudo completar","Could not complete"),color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
+                        verticalArrangement=Arrangement.spacedBy(16.dp)) {body()}}},scroll=true,width=420.dp) {
+        val dismissFocus=remember { FocusRequester() }
+        LaunchedEffect(Unit) { withFrameNanos { };runCatching { dismissFocus.requestFocus() } }
+                        if(liteRP307) Text(tr("No se pudo completar","Could not complete"),color=Color.White,fontSize=20.sp,fontWeight=FontWeight.Bold)
                         Box(Modifier.heightIn(max=220.dp).then(Modifier
                             .verticalScroll(androidx.compose.foundation.rememberScrollState()))) {
                             Text(noticeRP264(message),color=Color.White,fontSize=15.sp,lineHeight=20.sp)
                         }
-                        Text(if(mobileRP133) tr("Se cierra automáticamente en 5 segundos.","Closes automatically after 5 seconds.") else tr("Se cierra automáticamente en 8 segundos.","Closes automatically after 8 seconds."),color=Color(0xFFDEBAC3),fontSize=12.sp)
+                        Text(if(mobileRP133) tr("Se cierra automáticamente en 5 segundos.","Closes automatically after 5 seconds.") else tr("Se cierra automáticamente en 8 segundos.","Closes automatically after 8 seconds."),color=if(liteRP307) Color(0xFFDEBAC3) else Muted,fontSize=12.sp)
                         FocusButton(tr("Cerrar","Dismiss"),modifier=Modifier.focusRequester(dismissFocus)) {
                             dismissErrorRP143(message)
                         }
                     }
-                }
             }
         }
 

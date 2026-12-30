@@ -36,12 +36,10 @@ internal fun CustomChannelActionsRP48(state:AppState,channel:CustomChannelRP45,e
     val favoriteChannel=LiveChannel(channel.id,"custom",channel.name,channel.logo,"")
 
     LaunchedEffect(owner) {if(owner!=originalOwner) close()}
-    PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {
-        BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {
-            Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .8f else .4f)
-                .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(18.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                Text(channel.name,color=Color.White,fontSize=23.sp,fontWeight=tvHeadRP287)
-                Text(tr("CANAL PERSONAL","PERSONAL CHANNEL"),color=Muted,fontSize=12.sp)
+    BoxRP307(channel.name,close,old={body->PlayerMenuDialog(onDismissRequest=close,fullScreen=true) {BoxWithConstraints(Modifier.fillMaxSize().consumeOpeningPress()) {Column(Modifier.align(Alignment.CenterEnd).fillMaxWidth(if(maxWidth<700.dp) .8f else .4f)
+                .background(tvSurfaceRP287(Color(0xFC101010)),RoundedCornerShape(18.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {body()}}}},scroll=true,width=400.dp,subtitle=tr("Canal personal","Personal channel")) {
+                if(liteRP307) Text(channel.name,color=Color.White,fontSize=23.sp,fontWeight=tvHeadRP287)
+                if(liteRP307) Text(tr("CANAL PERSONAL","PERSONAL CHANNEL"),color=Muted,fontSize=12.sp)
                 if(state.partyRole!=PartyRole.GUEST && !state.kidsMode) {
                     FocusButton(
                         tr(if(isFavorite) "Quitar de favoritos" else "Agregar a favoritos",
@@ -57,9 +55,7 @@ internal fun CustomChannelActionsRP48(state:AppState,channel:CustomChannelRP45,e
                     }
                     Text(tr("Se elimina de Otros, TV en vivo y del selector de pantalla dividida en este perfil.","Removes it from Others, Live TV and the SplitScreen picker in this profile."),color=Muted,fontSize=12.sp)
                 }
-                FocusButton(tr("Cerrar","Close")) {close()}
+                if(liteRP307) FocusButton(tr("Cerrar","Close")) {close()}
                 LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()}}
             }
-        }
-    }
 }

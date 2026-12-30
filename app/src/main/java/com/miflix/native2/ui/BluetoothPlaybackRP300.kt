@@ -78,6 +78,18 @@ internal fun rememberBluetoothCalibrationRP300(timing:SubtitleTiming,enabled:Boo
 @Composable
 internal fun BluetoothSyncDialogRP300(calibration:BluetoothCalibrationRP300,close:()->Unit) {
     val route=calibration.route
+    if(TvSkinRP287.on) {
+        TvSideRP287(tr("Sincronizar audio Bluetooth","Bluetooth audio sync"),close,route?.label ?: tr("Conecta tus audífonos Bluetooth.","Connect Bluetooth headphones."),width=390.dp) {first->
+            if(route!=null) {
+                TvStepperRP307((if(calibration.offset>0) "+" else "")+calibration.offset+" ms",first,listOf("−25 ms" to {calibration.apply(calibration.offset-25)},"+25 ms" to {calibration.apply(calibration.offset+25)}))
+                TvNoteRP287(tr("Si el sonido llega tarde, aumenta el valor. Si llega antes, redúcelo.","If sound is late, increase the value. If sound is early, reduce it."),Modifier.padding(horizontal=14.dp,vertical=8.dp))
+                TvRowRP287(tr("Probar +200 ms","Try +200 ms")) {calibration.apply(200L)}
+                TvRowRP287(tr("Restablecer (0 ms)","Reset (0 ms)")) {calibration.apply(0L)}
+            }
+            TvRowRP287(tr("Listo","Done"),if(route==null) Modifier.focusRequester(first) else Modifier,lead={ink,_->MobileGlyphRP274("check",tint=ink,size=18.dp)},onClick=close)
+        }
+        return
+    }
     TvSideRP287(tr("Sincronizar audio Bluetooth","Bluetooth audio sync"),close,width=390.dp) {first ->
         if(route==null) {
             Text(tr("Conecta tus audífonos Bluetooth.","Connect Bluetooth headphones."),color=Color.White,fontSize=18.sp)
