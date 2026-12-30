@@ -40,6 +40,9 @@
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".ui.MobileDownloadCompleteRP311" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.DOWNLOAD_COMPLETE" /></intent-filter>
+        </receiver>
         <provider
             android:name=".data.UpdateFileProvider"
             android:authorities="${applicationId}.updates"

@@ -2063,6 +2063,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     }
     val bluetoothSyncRP300=rememberBluetoothCalibrationRP300(timing,!mobileRP133 && !state.easyModeRP79 && !request.live && !mini && state.appForeground && state.watchParty==null)
     val attachedView=remember(player) { java.util.concurrent.atomic.AtomicReference<PlayerView?>() }
+    val wiredRP311=rememberExternalDisplayRP311(player,attachedView,mobileRP133 && !mini && state.watchParty==null,state.subtitleColor,state.subtitleScale)
     val tvPartyRoom=state.watchParty?.roomCode?.takeIf {!mobileRP133 && !request.live && state.partyRole!=null}
     val partyFrames=remember(player,tvPartyRoom,state.partyRole) {PartyFramesRP265()}
     val guestClock=remember(player,tvPartyRoom,state.partyRole) {PartyGuestClockRP265()}
@@ -2227,7 +2228,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         if(state.playerRequest?.playbackId!=request.playbackId || request.live || !player.isCurrentMediaItemSeekable) return
         player.seekTo(HeadphoneKeysRP300.target(player.currentPosition))
     }
-    val headsetControlsRP300=!mobileRP133 && !request.live && !mini && state.appForeground && state.watchParty==null
+    val headsetControlsRP300=(!mobileRP133 || wiredRP311.active) && !request.live && !mini && state.appForeground && state.watchParty==null
     HeadphoneMediaButtonsRP300(player,headsetControlsRP300,{userPlayback(it)},{headsetRewindRP300()})
     val assistantOwnerRP158=remember(request.playbackId) {state.localExtrasScope()}
     val assistantOpenRP158=LocalAssistantOpenRP150.current
@@ -2990,7 +2991,13 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         statsOpenRP95=false;controlsVisible=true;controlInteraction++
         channelMenuScopeRP34.launch {withFrameNanos {};runCatching {restoreControlRP163()}}
     }
-    BackHandler(enabled=!mini) {
+    if(wiredRP311.active) ExternalDisplayControlsRP311(
+        wiredRP311,player,request,tracks,positionMs,durationMs,paused,upcoming!=null,
+        onPlay={userPlayback(!player.playWhenReady)},onNext={
+            upcoming?.let {next->cancelAutoplay=true;state.launch {state.playNext(request,next)}}
+        },onExit={parkCurrentPlayback();onClose()}
+    )
+    BackHandler(enabled=!mini && !wiredRP311.active) {
         if(statsOpenRP95) closeStatsRP95()
         else if (quickReactions) { quickReactions=false;controlsVisible=true;controlInteraction++ }
         else if (playerMenu != null) {if(playerMenu in listOf("audio","subtitles","timing")) state.localExtras.rememberTracks(playerTrackScopeRP89,request.item,player,timingMs);playerMenu = null}
@@ -3088,7 +3095,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         } else false
     }.focusable(enabled=!mini)) {
         val subtitleSpaceRP298=remember(player,surfaceGeneration) {floatArrayOf(-1f)}
-        key(player,surfaceGeneration) { AndroidView(
+        if(!wiredRP311.active) key(player,surfaceGeneration) { AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
                     // RC5 used a fresh SurfaceView; synchronize it with Compose, without reusing

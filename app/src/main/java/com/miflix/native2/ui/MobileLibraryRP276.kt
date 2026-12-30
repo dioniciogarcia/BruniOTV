@@ -45,8 +45,8 @@ internal object MobileDownloadFormatRP276 {
     private val active=listOf(DownloadManager.STATUS_PENDING,DownloadManager.STATUS_RUNNING,DownloadManager.STATUS_PAUSED)
     fun pending(entry:MobileDownloadEntryRP134)=entry.status in active
     /** Null while the size is unknown. */
-    fun percent(entry:MobileDownloadEntryRP134):Int?=if(entry.total>0) (entry.bytes*100/entry.total).toInt().coerceIn(0,100) else null
-    fun status(entry:MobileDownloadEntryRP134)=when(entry.status) {
+    fun percent(entry:MobileDownloadEntryRP134):Int?=if(!entry.waiting && entry.total>0) (entry.bytes*100/entry.total).toInt().coerceIn(0,100) else null
+    fun status(entry:MobileDownloadEntryRP134)=if(entry.waiting) tr("En cola","Queued") else when(entry.status) {
         DownloadManager.STATUS_SUCCESSFUL->if(entry.uri!=null) tr("Lista","Ready") else tr("Archivo no disponible","File unavailable")
         DownloadManager.STATUS_FAILED->tr("Falló · código ","Failed · code ")+entry.reason
         DownloadManager.STATUS_PAUSED->tr("En espera de red / sistema","Waiting for network / system")

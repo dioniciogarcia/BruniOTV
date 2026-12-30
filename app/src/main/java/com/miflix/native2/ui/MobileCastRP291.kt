@@ -42,7 +42,7 @@ import coil3.compose.AsyncImage
 import com.miflix.native2.R
 import kotlinx.coroutines.flow.StateFlow
 
-internal enum class CastKindRP291 {BRUNIO,GOOGLE,DLNA}
+internal enum class CastKindRP291 {BRUNIO,GOOGLE,DLNA,WIRED}
 /** Every value comes from the engine. These screens never move to CONNECTED on their own. */
 internal enum class CastLinkRP291 {IDLE,SCANNING,CONNECTING,CONNECTED,UNAVAILABLE,DISCONNECTED}
 
@@ -94,7 +94,7 @@ internal object CastFormatRP291 {
     fun meta(media:CastMediaRP291)=listOf(media.year,runtime(media.runtimeMinutes),media.genre).filter {it.isNotBlank()}.joinToString("  ·  ")
     fun episode(media:CastMediaRP291)=if(media.season<=0 || media.episode<=0) "" else listOf(tr("T","S")+media.season+" E"+media.episode,media.episodeTitle).filter {it.isNotBlank()}.joinToString("  ·  ")
     fun remaining(media:CastMediaRP291,position:Long=media.positionMs)="−"+MobilePlayerFormatRP279.time((media.durationMs-position).coerceAtLeast(0))
-    fun kind(kind:CastKindRP291)=when(kind) {CastKindRP291.BRUNIO->"BruniO TV";CastKindRP291.GOOGLE->tr("Chromecast y Google TV","Chromecast and Google TV");CastKindRP291.DLNA->tr("Televisor compatible con DLNA","DLNA-compatible TV")}
+    fun kind(kind:CastKindRP291)=when(kind) {CastKindRP291.BRUNIO->"BruniO TV";CastKindRP291.GOOGLE->tr("Chromecast y Google TV","Chromecast and Google TV");CastKindRP291.DLNA->tr("Televisor compatible con DLNA","DLNA-compatible TV");CastKindRP291.WIRED->tr("Pantalla externa","External display")}
     /** BruniO TV first, then Google, then the rest; names keep a steady order while devices appear. */
     fun ordered(devices:List<CastDeviceRP291>)=devices.distinctBy {it.id}.sortedWith(compareBy({it.kind.ordinal},{it.name.lowercase()}))
     fun status(ui:CastUiRP291):String=when(ui.link) {
@@ -264,7 +264,7 @@ internal fun MobileCastControllerPageRP291(ui:CastUiRP291,media:CastMediaRP291,a
             Row(Modifier.fillMaxWidth().padding(horizontal=if(tablet) 28.dp else 8.dp,vertical=if(tablet) 16.dp else 6.dp),verticalAlignment=Alignment.CenterVertically) {
                 MobileGlyphButtonRP274("caret",tr("Minimizar controles","Minimize controls"),click=close)
                 Column(Modifier.weight(1f).padding(horizontal=8.dp).semantics(mergeDescendants=true) {liveRegion=LiveRegionMode.Polite},horizontalAlignment=Alignment.CenterHorizontally) {
-                    Text(if(live) tr("Transmitiendo en","Casting to") else CastFormatRP291.status(ui),color=MobileLookRP274.soft,fontSize=13.sp,lineHeight=17.sp,maxLines=1)
+                    Text(if(live && ui.device?.kind==CastKindRP291.WIRED) tr("Pantalla externa · HDMI","External display · HDMI") else if(live) tr("Transmitiendo en","Casting to") else CastFormatRP291.status(ui),color=MobileLookRP274.soft,fontSize=13.sp,lineHeight=17.sp,maxLines=1)
                     ui.device?.let {device->Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
                         Box(Modifier.size(7.dp).background(if(live) castGreenRP291 else Color.White.copy(alpha=.4f),CircleShape))
                         Text(device.name,color=Color.White,fontSize=16.sp,lineHeight=21.sp,fontWeight=FontWeight.SemiBold,letterSpacing=(-.01).em,maxLines=1,overflow=TextOverflow.Ellipsis)

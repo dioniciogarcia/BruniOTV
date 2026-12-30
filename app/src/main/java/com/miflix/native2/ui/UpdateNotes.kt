@@ -667,7 +667,12 @@ internal object UpdateNotes {
         "RP310: descarga de episodios individuales o temporadas completas, selección múltiple y reutilización de archivos del mismo paquete." to "RP310: download individual episodes or full seasons, multi-select and reuse registrations for files in the same pack.",
         "RP310: selección de fuentes con audio compatible para receptores externos cuando sea posible y detección mejorada del contenedor." to "RP310: choose receiver-compatible audio sources when available and improve container detection."
     )
-    val changes=rp310Changes+rp309Changes+rp308Changes+rp307Changes+rp306Changes+rp305Changes+rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
+    private val rp311Changes=listOf(
+        "RP311: descargas en cola, un archivo a la vez; los episodios pendientes aparecen en Biblioteca." to "RP311: queued downloads, one file at a time; waiting episodes appear in Library.",
+        "RP311: reproducción móvil en pantalla externa con controles en el teléfono, archivos locales y cambio de pantalla sin reiniciar el reproductor." to "RP311: mobile playback on an external display with phone controls, local files and display switching without restarting the player.",
+        "RP311: audio local y controles de audífonos durante la reproducción en pantalla externa; audio dual según el dispositivo." to "RP311: local audio and headset controls during external display playback; dual audio depends on the device."
+    )
+    val changes=rp311Changes+rp310Changes+rp309Changes+rp308Changes+rp307Changes+rp306Changes+rp305Changes+rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
         "RP298: Las fuentes nativas ahora se llaman BruniO + TorBox. Con TorBox activo, BruniO prueba siempre el siguiente enlace si uno falla." to
             "RP298: Native sources are now called BruniO + TorBox. With TorBox on, BruniO always tries the next link if one fails.",
         "RP297: TorBox explica por qué no hay enlaces y permite mostrar todos los idiomas." to

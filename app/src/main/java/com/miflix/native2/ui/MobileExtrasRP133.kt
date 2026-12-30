@@ -48,9 +48,9 @@ internal object MobileDownloadRP133 {
 }
 
 @Composable
-internal fun MobilePlayerEnvironmentRP133(enabled:Boolean) {
+internal fun MobilePlayerEnvironmentRP133(enabled:Boolean,wired:Boolean=false) {
     val activity=androidx.compose.ui.platform.LocalContext.current.playbackActivity()
-    DisposableEffect(activity,enabled) {
+    DisposableEffect(activity,enabled,wired) {
         val previous=activity?.requestedOrientation
         val controller=activity?.window?.let {androidx.core.view.WindowCompat.getInsetsController(it,it.decorView)}
         val insets=activity?.window?.decorView?.let {androidx.core.view.ViewCompat.getRootWindowInsets(it)}
@@ -58,10 +58,10 @@ internal fun MobilePlayerEnvironmentRP133(enabled:Boolean) {
         val navigationWasVisible=insets?.isVisible(androidx.core.view.WindowInsetsCompat.Type.navigationBars()) ?: true
         val previousBehavior=controller?.systemBarsBehavior
         if(enabled) {
-            activity?.requestedOrientation=ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            activity?.requestedOrientation=if(wired) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             controller?.systemBarsBehavior=androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            controller?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+            if(wired) controller?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) else controller?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         }
         onDispose {if(enabled) {
             activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)

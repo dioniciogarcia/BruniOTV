@@ -95,7 +95,17 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
         if(guestRP150) androidx.activity.compose.BackHandler(enabled=state.screen==Screen.HOME) {exitGuestRP150()}
         if(mobileRP133 && !guestRP150) CastEngineHostRP303(state)
         val castingRequestRP303=mobileRP133 && state.playerRequest?.let {CastBridgeRP291.engine?.intercept(it)}==true
-        MobilePlayerEnvironmentRP133(mobileRP133 && !castingRequestRP303 && state.screen in listOf(Screen.PLAYER,Screen.MULTIVIEW))
+        val wiredRP311=ExternalDisplayBridgeRP311.active
+        MobilePlayerEnvironmentRP133(mobileRP133 && !castingRequestRP303 && state.screen in listOf(Screen.PLAYER,Screen.MULTIVIEW),wiredRP311)
+        LaunchedEffect(mobileRP133,state.appForeground,OfflineModeRP291.downloadsOnly) {
+            if(mobileRP133 && state.appForeground && !OfflineModeRP291.downloadsOnly) {
+                // Recover the queue even if Android did not deliver a completion broadcast.
+                while(true) {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {runCatching {MobileDownloadsRP134.pump(context.applicationContext)}}
+                    kotlinx.coroutines.delay(15000)
+                }
+            }
+        }
         val calendarRevisionRP134 by com.miflix.native2.data.CalendarStoreRP120.revision.collectAsState()
         val calendarOwnerRP134="${state.session?.userId ?: "local"}:${state.activeProfile.id}"
         val calendarSubscriptionsRP134=remember(calendarOwnerRP134,calendarRevisionRP134) {com.miflix.native2.data.CalendarStoreRP120.subscriptions(context,calendarOwnerRP134)}

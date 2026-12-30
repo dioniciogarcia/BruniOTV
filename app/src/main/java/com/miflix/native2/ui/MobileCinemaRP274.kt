@@ -200,9 +200,9 @@ internal fun MobileGlyphButtonRP274(icon:String,label:String,modifier:Modifier=M
 internal fun MobileCastButtonRP310(click:()->Unit) {
     val engine=CastBridgeRP291.engine
     val ui=engine?.ui?.collectAsState()?.value
-    val connected=ui?.device!=null && ui.link in setOf(CastLinkRP291.CONNECTING,CastLinkRP291.CONNECTED)
+    val connected=ExternalDisplayBridgeRP311.active || (ui?.device!=null && ui.link in setOf(CastLinkRP291.CONNECTING,CastLinkRP291.CONNECTED))
     MobileGlyphButtonRP274(if(connected) "cast-connected" else "cast",
-        if(connected) tr("Transmitiendo a ","Casting to ")+ui?.device?.name.orEmpty() else tr("Transmitir","Cast"),
+        if(ExternalDisplayBridgeRP311.active) tr("Pantalla externa","External display") else if(connected) tr("Transmitiendo a ","Casting to ")+ui?.device?.name.orEmpty() else tr("Transmitir","Cast"),
         filled=connected,click=click)
 }
 
