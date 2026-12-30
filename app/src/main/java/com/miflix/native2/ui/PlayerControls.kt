@@ -62,6 +62,11 @@ internal fun CompactPlayerControls(
             {if(request.live) onMenu(if(request.liveProvider=="sports") "games" else "channels") else onEpisodes()},onNext,onParty,onChat,onReactions,onMultiView,onStatsRP95,onInfo,onPip,onResize,onMobileOverlayRP139)
         return
     }
+    if(com.miflix.native2.data.LiteEdition.enabled) {
+        LitePlayerControls(request,episodeRP298,paused,position,duration,seekable,liteSubtitlesEnabled,playFocus,quietRP298,onInteraction,onPlay,onSeek,
+            onNext.takeIf {request.item.type=="series" && !request.live && nextAvailable},{onMenu("audio")},onLiteSubtitles) {onMenu("channels")}
+        return
+    }
     if(easyModeRP79) {
         val easySeekFocusRP89=remember {FocusRequester()}
         Box(Modifier.fillMaxSize()) {
@@ -76,12 +81,7 @@ internal fun CompactPlayerControls(
                 Row(horizontalArrangement=Arrangement.spacedBy(18.dp),verticalAlignment=Alignment.CenterVertically) {
                     if(!request.live || request.sportsRecordingRP72) FocusButton(if(paused) tr("Reproducir","Play") else tr("Pausar","Pause"),Modifier.focusRequester(playFocus).focusProperties {if(seekable) up=easySeekFocusRP89}) {onInteraction();onPlay()}
                     else FocusButton(tr("Canales","Channels"),Modifier.focusRequester(playFocus)) {onInteraction();onMenu("channels")}
-                    if(com.miflix.native2.data.LiteEdition.enabled) {
-                        if(!request.live) {
-                            FocusButton("Idioma de audio") {onInteraction();onMenu("audio")}
-                            FocusButton(if(liteSubtitlesEnabled) "Subtítulos: Sí" else "Subtítulos: No") {onInteraction();onLiteSubtitles()}
-                        }
-                    } else FocusButton(tr("Idioma de audio","Audio language")) {onInteraction();onMenu("audio")}
+                    FocusButton(tr("Idioma de audio","Audio language")) {onInteraction();onMenu("audio")}
                     if(!request.live && duration>0) Text(playbackTime(position)+" / "+playbackTime(duration),color=Color.White,fontSize=20.sp,fontWeight=tvHeadRP287)
                 }
             }

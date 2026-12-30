@@ -53,7 +53,7 @@ internal fun PlaybackLoadingCover(load: PlaybackLoading,onCancel: (() -> Unit)?=
             if(!load.logo.isNullOrBlank() && !logoFailed) AsyncImage(load.logo,load.item.title,
                 Modifier.fillMaxWidth().height(160.dp),contentScale=ContentScale.Fit,onError={logoFailed=true})
             else Text(load.item.title,color=Color.White,fontSize=38.sp,fontWeight=FontWeight.Bold)
-            if(load.season>0) Text("S${load.season} · E${load.episode}",color=Color(0xFFDDDDDD),fontSize=16.sp)
+            if(load.season>0) Text(if(com.miflix.native2.data.LiteEdition.enabled) LitePlayer.episode(load.season,load.episode,null) else "S${load.season} · E${load.episode}",color=Color(0xFFDDDDDD),fontSize=16.sp)
             Text(tr("Preparando reproducción…","Preparing playback…"),color=Color.White,fontSize=15.sp)
         }
         val loadingMessageRP16=if(com.miflix.native2.data.LiteEdition.enabled) "" else if(backAtRP16>=0) tr("Presiona Atrás otra vez para volver a los detalles","Press Back again to return to details") else load.message

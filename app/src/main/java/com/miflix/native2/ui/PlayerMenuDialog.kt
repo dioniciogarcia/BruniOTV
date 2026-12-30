@@ -63,8 +63,8 @@ internal fun PlayerMenuDialog(onDismissRequest: () -> Unit,properties: DialogPro
             (view.parent as? DialogWindowProvider)?.window?.setDimAmount(0f)
             onDispose { }
         }
-        val reveal=remember {Animatable(0f)}
-        LaunchedEffect(Unit) {reveal.animateTo(1f,tween(160))}
+        val reveal=remember {Animatable(if(com.miflix.native2.data.LiteEdition.enabled) 1f else 0f)}
+        if(!com.miflix.native2.data.LiteEdition.enabled) LaunchedEffect(Unit) {reveal.animateTo(1f,tween(160))}
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val width=(maxWidth*.52f).coerceIn(360.dp,560.dp).coerceAtMost(maxWidth)
             Box(Modifier.align(Alignment.CenterEnd).width(width).fillMaxHeight().padding(14.dp)
