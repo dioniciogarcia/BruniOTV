@@ -1,0 +1,9 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/watch_widget_root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="12dp" android:background="@drawable/brunio_widget_bg_rp164">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="32dp" android:gravity="center_vertical">
+  <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/brunio_icon" android:contentDescription="BruniO"/>
+  <TextView android:id="@+id/watch_widget_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:paddingStart="8dp" android:text="Continue watching" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="15sp" android:maxLines="1" android:ellipsize="end"/>
+  <TextView android:id="@+id/watch_widget_profile" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxWidth="68dp" android:maxLines="1" android:ellipsize="end" android:text="BruniO" android:textSize="11sp" android:textColor="#B3B3B8"/>
+ </LinearLayout>
+ <LinearLayout android:id="@+id/watch_widget_rows" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical"/>
+ <TextView android:id="@+id/watch_widget_empty" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="12dp" android:text="Open BruniO to continue watching." android:textColor="#B3B3B8" android:textSize="13sp"/>
+</LinearLayout>

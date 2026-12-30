@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import androidx.tv.material3.Text
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
 
 @Composable
 fun MiFlixNativeApp(initialPartyCode:String?=null,initialContentLinkRP140:String?=null,onContentConsumedRP140:()->Unit={}) {
@@ -93,6 +94,12 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
             return@TvThemeRP287
         }
         if(guestRP150) androidx.activity.compose.BackHandler(enabled=state.screen==Screen.HOME) {exitGuestRP150()}
+        LaunchedEffect(mobileRP133,guestRP150) {
+            if(mobileRP133 && !guestRP150) snapshotFlow {state.widgetWatchInputRP314()}.collectLatest {input->
+                try {kotlinx.coroutines.delay(350);state.refreshWatchWidgetRP314(input)}
+                catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) {}
+            }
+        }
         if(mobileRP133 && !guestRP150) CastEngineHostRP303(state)
         val castingRequestRP303=mobileRP133 && state.playerRequest?.let {CastBridgeRP291.engine?.intercept(it)}==true
         val wiredRP311=ExternalDisplayBridgeRP311.active
@@ -177,9 +184,15 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
                 onContentConsumedRP140()
             } else com.miflix.native2.data.MobileShareRP140.cloudId(initialContentLinkRP140)?.let {id->state.launch {state.socialAction {state.openRecommendation(id)}};onContentConsumedRP140()}
         }
-        val contentReadyRP140=mobileRP133 && state.screen !in listOf(Screen.SPLASH,Screen.PROFILES) && (state.screen!=Screen.SETTINGS || com.miflix.native2.data.CalendarLinkRP167.matches(initialContentLinkRP140))
+        val contentReadyRP140=mobileRP133 && state.screen !in listOf(Screen.SPLASH,Screen.PROFILES) && (state.screen!=Screen.SETTINGS || com.miflix.native2.data.CalendarLinkRP167.matches(initialContentLinkRP140) || com.miflix.native2.data.WatchWidgetLinkRP314.matches(initialContentLinkRP140))
         LaunchedEffect(initialContentLinkRP140,contentReadyRP140) {
             if(contentReadyRP140 && com.miflix.native2.data.CalendarLinkRP167.matches(initialContentLinkRP140)) {state.miniPlayer=false;state.playerRequest=null;state.calendarDateRP167=com.miflix.native2.data.CalendarLinkRP167.date(initialContentLinkRP140) ?: java.time.LocalDate.now().toString();state.screen=Screen.CALENDAR;onContentConsumedRP140();return@LaunchedEffect}
+            if(contentReadyRP140 && !guestRP150 && com.miflix.native2.data.WatchWidgetLinkRP314.matches(initialContentLinkRP140)) {
+                try {state.openWatchWidgetRP314(initialContentLinkRP140.orEmpty())}
+                catch(e:kotlinx.coroutines.CancellationException) {throw e}
+                catch(e:Exception) {state.error=e.message ?: tr("No se pudo continuar.","Unable to continue watching.")}
+                onContentConsumedRP140();return@LaunchedEffect
+            }
             if(contentReadyRP140) com.miflix.native2.data.MobileShareRP140.cloudId(initialContentLinkRP140)?.let {id->
                 try {state.playerRequest=null;state.openRecommendation(id)}
                 catch(e:kotlinx.coroutines.CancellationException) {throw e}

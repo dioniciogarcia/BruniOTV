@@ -4991,6 +4991,94 @@ class AppState(context: Context) {
 
     private fun isMomentOnly(req: PlayerRequest): Boolean =
         TorBoxFilesRP298.personal(req.item) || if(playerRequest?.playbackId==req.playbackId) (playerRequest?.momentEndMs ?: 0L)>0 else req.momentEndMs>0
+    private val widgetTitleRP314=Regex("^tmdb:(movie|series):[1-9][0-9]*$")
+    private val widgetNextRP314=linkedMapOf<String,Pair<Long,EpisodeSummary?>>()
+    private val widgetMediaRP314=linkedMapOf<String,MediaSummary>()
+    internal fun widgetWatchInputRP314():WidgetWatchInputRP314 {
+        val owner=favoriteOwnerRP164()
+        val ready=session==null || cloudIdentityReadyRP83
+        val offline=OfflineModeRP291.active(this)
+        val known=(continueWatching.toList()+listOfNotNull(playerRequest?.takeUnless {it.live}?.item,selected)).associateBy {it.cloudId}
+        val rows=if(!ready || kidsMode) emptyList() else progress.entries.asSequence().filter {(id,row)->
+            id.matches(widgetTitleRP314) &&
+            row.updatedAt>(progress[ContinueWatchingPolicyRP10.dismissalKey(id)]?.updatedAt ?: -1L) &&
+            (ContinueWatchingPolicyRP10.eligible(row) || (id.startsWith("tmdb:series:") && row.percent>=96.0 && row.season>0 && row.episode>0))
+        }.sortedByDescending {it.value.updatedAt}.take(5).map {(id,row)->
+            // Quantize progress so the widget does not repaint on every player tick.
+            WidgetWatchCandidateRP314(id,known[id],row.season,row.episode,row.percent>=96.0,
+                (row.percent.toInt().coerceIn(0,100)/5)*5,((row.duration-row.position).coerceAtLeast(0L)/60_000L).toInt())
+        }.toList()
+        return WidgetWatchInputRP314(owner,interfaceLanguage,activeProfile.name,ready,offline,rows)
+    }
+    internal suspend fun refreshWatchWidgetRP314(input:WidgetWatchInputRP314) {
+        if(!BuildConfig.APPLICATION_ID.startsWith("com.brunio.mobile")) return
+        val previous=withContext(Dispatchers.IO) {BrunioWatchWidgetRP314.rows(appContext,input.owner)}.associateBy {it.cloudId}
+        val rows=mutableListOf<WidgetWatchRowRP314>()
+        if(input.ready) for(candidate in input.candidates) {
+            if(input.owner!=favoriteOwnerRP164() || kidsMode) break
+            val key=input.language+":"+candidate.cloudId
+            val old=previous[candidate.cloudId]
+            val summary=candidate.item ?: widgetMediaRP314[key] ?: if(old!=null) {
+                val parts=candidate.cloudId.split(':')
+                MediaSummary(parts.last().toInt(),parts[1],old.title,"",null,old.art.ifBlank {null},0.0,old.year)
+            } else if(!input.offline) try {withTimeoutOrNull(4500L) {tmdb.byCloudId(candidate.cloudId)}}
+                catch(e:CancellationException) {throw e} catch(_:Exception) {null} else null
+            if(summary==null || summary.title.isBlank()) continue
+            if(widgetMediaRP314.size>=16) widgetMediaRP314.remove(widgetMediaRP314.keys.first())
+            widgetMediaRP314[key]=summary
+            val next=if(candidate.complete) {
+                if(summary.type!="series") continue
+                val nextKey=input.owner+":"+key+":${candidate.season}:${candidate.episode}"
+                val cached=widgetNextRP314[nextKey]?.takeIf {System.currentTimeMillis()-it.first<600_000L}
+                if(input.offline) {
+                    if(old?.next==true && (old.season>candidate.season || (old.season==candidate.season && old.episode>candidate.episode))) {rows.add(old);if(rows.size>=4) break}
+                    continue
+                }
+                if(cached!=null) cached.second else try {
+                    val result=withTimeoutOrNull(6000L) {nextEpisodeRP292(summary,candidate.season,candidate.episode)}
+                    if(widgetNextRP314.size>=16) widgetNextRP314.remove(widgetNextRP314.keys.first())
+                    widgetNextRP314[nextKey]=System.currentTimeMillis() to result
+                    result
+                } catch(e:CancellationException) {throw e} catch(_:Exception) {null}
+            } else null
+            if(candidate.complete && next==null) continue
+            val season=next?.season ?: candidate.season
+            val episode=next?.episode ?: candidate.episode
+            val episodeTitle=next?.title ?: episodes.firstOrNull {selected?.cloudId==candidate.cloudId && it.season==season && it.episode==episode}?.title.orEmpty()
+            rows.add(WidgetWatchRowRP314(candidate.cloudId,summary.title,summary.year,summary.poster.orEmpty(),season,episode,next!=null,
+                if(next!=null) 0 else candidate.percent,if(next!=null) 0 else candidate.minutes,episodeTitle))
+            if(rows.size>=4) break
+        }
+        if(input.owner!=favoriteOwnerRP164()) return
+        withContext(Dispatchers.IO) {BrunioWatchWidgetRP314.publish(appContext,input,rows)}
+    }
+    internal suspend fun openWatchWidgetRP314(raw:String) {
+        if(watchParty!=null) {error=tr("Sal de la sala antes de continuar.","Leave the Watch Party before continuing.");return}
+        if(kidsMode) return
+        val owner=favoriteOwnerRP164()
+        val row=withContext(Dispatchers.IO) {WatchWidgetLinkRP314.find(raw,BrunioWatchWidgetRP314.rows(appContext,owner))} ?: return
+        if(owner!=favoriteOwnerRP164()) return
+        if(playerRequest?.let {it.item.cloudId==row.cloudId && it.season==row.season && it.episode==row.episode}==true) {
+            miniPlayer=false;screen=Screen.PLAYER;return
+        }
+        val downloaded=withContext(Dispatchers.IO) {MobileDownloadsRP134.entries(appContext,MobileDownloadsRP134.owner(appContext))
+            .firstOrNull {it.item.cloudId==row.cloudId && it.season==row.season && it.episode==row.episode && it.uri!=null}}
+        if(owner!=favoriteOwnerRP164()) return
+        if(downloaded!=null) {openMobileDownloadRP134(downloaded);return}
+        if(OfflineModeRP291.active(this)) {error=tr("Este episodio no está descargado.","This title is not downloaded.");return}
+        val item=tmdb.byCloudId(row.cloudId) ?: return
+        if(owner!=favoriteOwnerRP164()) return
+        miniPlayer=false;playerRequest=null
+        open(item)
+        if(owner!=favoriteOwnerRP164() || selected?.cloudId!=row.cloudId || selectedUpcoming) return
+        if(item.type=="movie") playMovie()
+        else if(row.season>0 && row.episode>0) {
+            val ep=episodes.firstOrNull {it.season==row.season && it.episode==row.episode}
+                ?: EpisodeSummary(row.season,row.episode,row.episodeTitle,"",null,0.0,"")
+            playEpisode(ep)
+        }
+    }
+
     fun updateProgress(req: PlayerRequest, position: Long, duration: Long, ended: Boolean = false) {
         if(TorBoxFilesRP298.personal(req.item)) {
             if(duration>0) playbackPrefs.edit().apply {if(ended || position>duration*96/100) remove(torBoxPositionRP298(req.item)) else putLong(torBoxPositionRP298(req.item),position.coerceAtLeast(0L))}.apply()

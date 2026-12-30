@@ -32,6 +32,10 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/brunio_upcoming_widget_rp164"/>
         </receiver>
+        <receiver android:name=".data.BrunioWatchWidgetProviderRP314" android:label="BruniO · Continue watching" android:exported="false">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/brunio_watch_widget_rp314"/>
+        </receiver>
         <receiver android:name=".data.CalendarReceiverRP120" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

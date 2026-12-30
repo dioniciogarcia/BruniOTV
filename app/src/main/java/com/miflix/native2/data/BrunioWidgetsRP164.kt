@@ -65,13 +65,13 @@ internal object BrunioWidgetsRP164 {
   fun text(value:String,x:Float,y:Float,size:Float,color:Int,bold:Boolean=false) {paint.color=color;paint.textSize=size;paint.typeface=Typeface.create("sans-serif",if(bold) Typeface.BOLD else Typeface.NORMAL);paint.textAlign=Paint.Align.CENTER;canvas.drawText(value,x,y,paint)}
   text(month.atDay(1).format(DateTimeFormatter.ofPattern("MMMM yyyy",locale)).replaceFirstChar {it.titlecase(locale)},336f,30f,25f,Color.WHITE,true)
   val names=if(locale.language=="es") listOf("L","M","X","J","V","S","D") else listOf("M","T","W","T","F","S","S")
-  names.forEachIndexed {i,name->text(name,48f+i*96,68f,18f,Color.rgb(155,161,185))}
+  names.forEachIndexed {i,name->text(name,48f+i*96,68f,18f,Color.rgb(179,179,184))}
   val marked=events.map {it.day()}.toSet()
   WidgetDatesRP164.days(month).forEachIndexed {index,day->if(day!=null) {
    val x=48f+index%7*96;val y=105f+index/7*46
-   if(day==today) {paint.color=Color.rgb(155,125,244);canvas.drawCircle(x,y-8,21f,paint)}
+   if(day==today) {paint.color=Color.rgb(255,255,255);canvas.drawCircle(x,y-8,21f,paint)}
    text(day.dayOfMonth.toString(),x,y,23f,if(day==today) Color.BLACK else Color.WHITE,day==today)
-   if(day.toString() in marked) {paint.color=if(day==today) Color.WHITE else Color.rgb(185,158,255);canvas.drawCircle(x,y+12,3.5f,paint)}
+   if(day.toString() in marked) {paint.color=if(day==today) Color.BLACK else Color.rgb(216,183,140);canvas.drawCircle(x,y+12,3.5f,paint)}
   }}
   return image
  }
