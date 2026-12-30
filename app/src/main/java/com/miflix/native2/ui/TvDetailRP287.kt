@@ -210,7 +210,7 @@ internal fun TvDetailLayoutRP287(state:AppState,item:MediaSummary,details:MediaD
                     TvDetailCaptionActionRP315(tr("Mi lista","My List"),if(added) tr("Quitar de Mi lista","Remove from My List") else tr("Mi lista","My List"),
                         if(added) "check" else "plus",Modifier.weight(1f)) {state.toggleFavorite(item)}
                     if(tvDetailShortcutRP315(item.type)=="episodes") {
-                        TvDetailCaptionActionRP315(tr("Episodios","Episodes"),tr("Episodios","Episodes"),"list",Modifier.weight(1.1f),selected=tab=="episodes") {onTab("episodes")}
+                        TvDetailCaptionActionRP315(tr("Episodios","Episodes"),tr("Episodios","Episodes"),"episodes",Modifier.weight(1.1f),selected=tab=="episodes") {onTab("episodes")}
                     } else {
                         TvDetailCaptionActionRP315(tr("Tráiler","Trailer"),tr("Tráiler","Trailer"),"trailer",Modifier.weight(1f),onClick=onTrailer)
                     }

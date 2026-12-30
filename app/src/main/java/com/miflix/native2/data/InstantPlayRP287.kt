@@ -37,6 +37,7 @@ internal object InstantPlayRP287 {
     fun initialSubtitles(rows:List<SubtitleChoice>,language:String?):List<SubtitleChoice> {
         if(language.isNullOrBlank() || language=="off") return emptyList()
         return rows.filter {StreamLanguagePriority.languageMatches(it.lang,language)}
+            .sortedWith(compareBy<SubtitleChoice> {SubtitleReleaseRP307.rank(it.source)}.thenBy {SubtitleSdhRP317.rank(it.label)})
             .distinctBy {it.url}.take(1)
     }
 

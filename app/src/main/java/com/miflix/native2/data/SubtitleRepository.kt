@@ -89,14 +89,17 @@ class SubtitleRepository(
             val nameExact=stream?.filename?.let {it.isNotBlank() && release.isNotBlank() && releaseStem(it)==releaseStem(release)}==true
             val match=SubtitleReleaseRP307.match(stream,release,remoteHash,hashExact,nameExact,fileQuery)
             val base=x.optString("label").ifBlank {when(lang) {"es"->"Español";"en"->"English";"ko"->"Korean · 한국어";"fr"->"Français";else->x.optString("lang","Subtitle")}}
-            val label=listOf(base,release.take(110),match).filter {it.isNotBlank()}.distinct().joinToString(" · ")
+            val sdh= listOf("hearing_impaired","hearingImpaired","isHearingImpaired","sdh","isSDH","is_sdh","closedCaptions","closed_captions").any { key ->
+                x.optString(key).trim().lowercase() in listOf("true","1","yes")
+            } || SubtitleSdhRP317.matches(x.optString("name"))
+            val label=listOf(base,if(sdh && !SubtitleSdhRP317.matches(base) && !SubtitleSdhRP317.matches(release)) "SDH" else "",release.take(110),match).filter {it.isNotBlank()}.distinct().joinToString(" · ")
             SubtitleChoice(url,lang,label,source="$sourceName · $match")
         }
     }
     private fun releaseStem(name:String)=NativeSourceMatching.normalize(name.substringAfterLast('/').substringAfterLast('\\').replace(Regex("(?i)\\.(mkv|mp4|avi|srt|vtt|ass|ssa)$"),""))
     private fun hasEpisodeMarker(name:String)=Regex("(?i)(?:^|[^a-z0-9])s\\d{1,2}[ ._\\-]*e\\d{1,3}|(?:^|[^a-z0-9])\\d{1,2}x\\d{1,3}").containsMatchIn(name)
     internal fun prioritize(rows: List<SubtitleChoice>,preferred:String): List<SubtitleChoice> = rows
-        .sortedWith(compareBy<SubtitleChoice> { if(preferred.isNotBlank() && StreamLanguagePriority.languageMatches(it.lang,preferred)) -1 else languageRank(it.lang) }.thenBy {SubtitleReleaseRP307.rank(it.source)})
+        .sortedWith(compareBy<SubtitleChoice> { if(preferred.isNotBlank() && StreamLanguagePriority.languageMatches(it.lang,preferred)) -1 else languageRank(it.lang) }.thenBy {SubtitleReleaseRP307.rank(it.source)}.thenBy {SubtitleSdhRP317.rank(it.label)})
         .distinctBy { it.url }
 
     private fun normalizeLang(raw: String): String {

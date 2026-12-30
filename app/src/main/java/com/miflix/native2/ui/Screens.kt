@@ -1844,10 +1844,11 @@ internal fun playbackSetupRP92(context:android.content.Context,prefs:PlaybackPre
     val initialSubtitles=if(prefs.instant && !request.live) com.miflix.native2.data.InstantPlayRP287.initialSubtitles(request.stream.subtitles,text) else request.stream.subtitles
     if(initialSubtitles.isNotEmpty()) media.setSubtitleConfigurations(initialSubtitles
         .filter { !com.miflix.native2.data.LiteEdition.enabled || MandanguitaTracks.rank(request.stream,it.lang,it.label)>=0 }
-        .sortedBy {if(normalizeMediaLanguage(it.lang)==text) 0 else 1}.take(if(com.miflix.native2.data.LiteEdition.enabled) 2 else 60).map {sub ->
+        .sortedWith(compareBy<SubtitleChoice> {if(normalizeMediaLanguage(it.lang)==text) 0 else 1}.thenBy {com.miflix.native2.data.SubtitleReleaseRP307.rank(it.source)}.thenBy {com.miflix.native2.data.SubtitleSdhRP317.rank(it.label)}).take(if(com.miflix.native2.data.LiteEdition.enabled) 2 else 60).map {sub ->
             MediaItem.SubtitleConfiguration.Builder(Uri.parse(sub.url)).apply {
                 if(sub.lang.isNotBlank()) setLanguage(normalizeMediaLanguage(MandanguitaTracks.language(request.stream,sub.lang)))
                 setLabel(sub.label.ifBlank {sub.lang.ifBlank {prefs.subtitleLabel}})
+                if(com.miflix.native2.data.SubtitleSdhRP317.matches(sub.label)) setRoleFlags(C.ROLE_FLAG_CAPTION or C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND)
                 setMimeType(subtitleMime(sub.url))
             }.build()
         })
@@ -1865,6 +1866,7 @@ internal fun playbackSetupRP92(context:android.content.Context,prefs:PlaybackPre
     }
     if(tvVod && com.miflix.native2.player.hasHeadphoneOutput(context)) tracks.setMaxAudioChannelCount(2)
     if(text!=null) tracks.setPreferredTextLanguage(normalizeMediaLanguage(text))
+        .setPreferredTextRoleFlags(C.ROLE_FLAG_CAPTION or C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND)
     if(!strictSpanish) saved?.optString("audio")?.takeIf {it.isNotBlank()}?.let {tracks.setPreferredAudioLanguage(it)}
     if(strictSpanish) tracks.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,true)
     tracks.setTrackTypeDisabled(C.TRACK_TYPE_TEXT,text==null)
@@ -2411,7 +2413,31 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 val rank=if(trustedMandanguita) MandanguitaTracks.rank(request.stream,format.language,format.label).let {if(it<0) -1 else it+(if(forced) 10 else 0)} else com.miflix.native2.data.EasyPlaybackRP89.subtitleRank(format.language,format.label,forced)
                 if(rank<0) null else Triple(group,index,rank)
             }
-        }.minByOrNull {it.third}?.let {it.first to it.second}
+        }.minWithOrNull(compareBy<Triple<androidx.media3.common.Tracks.Group,Int,Int>> {it.third}.thenBy {
+            val f=it.first.getTrackFormat(it.second)
+            if((f.roleFlags and (C.ROLE_FLAG_CAPTION or C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND))!=0) 0 else com.miflix.native2.data.SubtitleSdhRP317.rank(f.label)
+        })?.let {it.first to it.second}
+    // Some containers label SDH without declaring accessibility roles. Honor that label once,
+    // without changing the user's language, manual track override, or subtitles-off preference.
+    var sdhDefaultAppliedRP317 by remember(request.playbackId,player) {mutableStateOf(false)}
+    LaunchedEffect(player,tracks,pendingSubtitleLabel,playerMenu) {
+        if(sdhDefaultAppliedRP317 || request.live || state.easyModeRP79 || pendingSubtitleLabel!=null || playerMenu!=null) return@LaunchedEffect
+        val params=player.trackSelectionParameters
+        if(C.TRACK_TYPE_TEXT in params.disabledTrackTypes || params.overrides.values.any {it.mediaTrackGroup.type==C.TRACK_TYPE_TEXT}) return@LaunchedEffect
+        val language=params.preferredTextLanguages.firstOrNull() ?: return@LaunchedEffect
+        val candidate=tracks.groups.asSequence().filter {it.type==C.TRACK_TYPE_TEXT}.flatMap {g ->
+            (0 until g.length).asSequence().filter {i ->
+                val f=g.getTrackFormat(i)
+                g.isTrackSupported(i) && (f.selectionFlags and C.SELECTION_FLAG_FORCED)==0 &&
+                    StreamLanguagePriority.languageMatches(f.language.orEmpty(),language) &&
+                    ((f.roleFlags and (C.ROLE_FLAG_CAPTION or C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND))!=0 ||
+                        com.miflix.native2.data.SubtitleSdhRP317.matches(f.label))
+            }.map {g to it}
+        }.firstOrNull() ?: return@LaunchedEffect
+        sdhDefaultAppliedRP317=true
+        if(!candidate.first.isTrackSelected(candidate.second)) player.trackSelectionParameters=params.buildUpon()
+            .setOverrideForType(androidx.media3.common.TrackSelectionOverride(candidate.first.mediaTrackGroup,candidate.second)).build()
+    }
     LaunchedEffect(player,tracks,state.easyModeRP79,state.subtitleLanguage) {
         if(com.miflix.native2.data.LiteEdition.enabled && state.subtitleLanguage=="off") {
             if(C.TRACK_TYPE_TEXT !in player.trackSelectionParameters.disabledTrackTypes) player.trackSelectionParameters=player.trackSelectionParameters.buildUpon()
@@ -2442,7 +2468,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         val media=player.currentMediaItem ?: return@LaunchedEffect
         val label="BruniO · ${selected.label.ifBlank {"Español"}}"
         val sidecar=MediaItem.SubtitleConfiguration.Builder(Uri.parse(selected.url)).setLabel(label)
-            .setLanguage("es").setMimeType(subtitleMime(selected.url)).setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
+            .setLanguage("es").setMimeType(subtitleMime(selected.url)).setSelectionFlags(C.SELECTION_FLAG_DEFAULT).setRoleFlags(if(com.miflix.native2.data.SubtitleSdhRP317.matches(selected.label)) C.ROLE_FLAG_CAPTION or C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND else 0).build()
         val position=player.currentPosition.coerceAtLeast(0L)
         val playing=player.playWhenReady
         pendingSubtitleLabel=label
@@ -2469,7 +2495,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         val label="BruniO · ${match.label}"
         pendingSubtitleLabel=label
         val sidecar=MediaItem.SubtitleConfiguration.Builder(Uri.parse(match.url)).setLabel(label)
-            .setLanguage(normalizeMediaLanguage(match.lang)).setMimeType(subtitleMime(match.url)).setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
+            .setLanguage(normalizeMediaLanguage(match.lang)).setMimeType(subtitleMime(match.url)).setSelectionFlags(C.SELECTION_FLAG_DEFAULT).setRoleFlags(if(com.miflix.native2.data.SubtitleSdhRP317.matches(match.label)) C.ROLE_FLAG_CAPTION or C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND else 0).build()
         val at=player.currentPosition;val playing=player.playWhenReady
         player.setMediaItem(media.buildUpon().setSubtitleConfigurations(listOf(sidecar)).build(),at)
         player.prepare();player.playWhenReady=playing
@@ -3252,7 +3278,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                     pendingSubtitleLabel=label
                     timing.delayMs=0L;timingMs=0L;timingTrackKeyRP304=""
                     val subtitle=MediaItem.SubtitleConfiguration.Builder(Uri.parse(selected.url)).setLabel(label)
-                        .setLanguage(normalizeMediaLanguage(selected.lang)).setMimeType(subtitleMime(selected.url)).setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()
+                        .setLanguage(normalizeMediaLanguage(selected.lang)).setMimeType(subtitleMime(selected.url)).setSelectionFlags(C.SELECTION_FLAG_DEFAULT).setRoleFlags(if(com.miflix.native2.data.SubtitleSdhRP317.matches(selected.label)) C.ROLE_FLAG_CAPTION or C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND else 0).build()
                     player.trackSelectionParameters=player.trackSelectionParameters.buildUpon().clearOverridesOfType(C.TRACK_TYPE_TEXT).setTrackTypeDisabled(C.TRACK_TYPE_TEXT,false).build()
                     // Explicit external subtitle selection requires preparing its sidecar source;
                     // it never runs automatically when a slow subtitle lookup finishes.

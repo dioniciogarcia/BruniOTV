@@ -175,7 +175,7 @@ private val mobileGlyphsRP274=mapOf(
 
 @Composable
 internal fun MobileGlyphRP274(name:String,modifier:Modifier=Modifier,tint:Color=Color.White,filled:Boolean=false,size:Dp=22.dp,ink:(()->Color)?=null) {
-    val path=remember(name) {PathParser().parsePathString(mobileGlyphsRP274.getValue(name)).toPath()}
+    val path=remember(name) {PathParser().parsePathString((mobileGlyphsRP274[name] ?: mobileGlyphsRP274.getValue("more"))).toPath()}
     Canvas(modifier.size(size)) {
         scale(this.size.minDimension/24f,pivot=Offset.Zero) {
             // [ink] is read while drawing, for colors that follow an animation.
