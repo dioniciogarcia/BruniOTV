@@ -13,6 +13,13 @@ class SourcePickerGroupingRP259Test {
     private fun row(label:String,number:Int,source:String=id) =
         StreamChoice("Video","https://video.example/clip-$number","Authorized sample",
             addonName=label,sourceAddonId=source)
+    @Test fun manualSizesUseBytesThenParsedSizeAndKeepUnknownLast() {
+        val unknown=row("Source",1)
+        val small=row("Source",2).copy(title="Authorized sample · 900 MB")
+        val big=row("Source",3).copy(videoSize=3_000_000_000L)
+        val native=row("Source",4).copy(nativeSource=NativeSource("hash","sample.mkv",5_000_000_000L))
+        assertEquals(listOf(native,big,small,unknown),SourcePickerGroupingRP259.largestFirst(listOf(unknown,small,big,native)))
+    }
     @Test fun metadataArrivalDoesNotHidePreviouslyReturnedRows() {
         val rows=listOf(row("authorized.example · 1",1))
         val before=SourcePickerGroupingRP259.groups(listOf(InstalledSourceAddonRP2(id,"authorized.example · 1","authorized.example")),rows)

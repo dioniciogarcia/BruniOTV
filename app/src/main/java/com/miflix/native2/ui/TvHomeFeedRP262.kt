@@ -19,12 +19,15 @@ private fun AppState.tvCandidates(
     discovery: List<MediaSummary>, simple: Boolean, extras: Map<String,List<MediaSummary>>,
     hidden: Set<String>, today: String,
 ): Map<String,List<MediaSummary>> = buildMap {
+    val day=LocalDate.parse(today)
+    val confirmed=(movies+topRated+newMovies+action+sciFi+comedy+thrillers+
+        extras.filterKeys {it in refillable}.values.flatten()).filter {it.type=="movie"}.mapTo(hashSetOf()) {it.cloudId}
     fun add(key: String, source: List<MediaSummary>) {
         if (key in hidden) return
         val pool=source+extras[key].orEmpty()
         if (pool.isEmpty()) return
         // Upcoming releases have their own catalog under Franchises.
-        put(key,localRecommendations(pool).filter { it.releaseDate.length!=10 || it.releaseDate<=today })
+        put(key,localRecommendations(pool).filter { com.miflix.native2.data.HomeReleasePolicyRP309.visible(it,confirmed,day) })
     }
     if ("continue" !in hidden) put("continue",continueWatching.toList())
     val popular=trending+movies

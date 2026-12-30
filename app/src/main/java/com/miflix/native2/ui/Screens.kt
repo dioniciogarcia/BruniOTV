@@ -1093,11 +1093,19 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
     val entrance=remember(item.cloudId) { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(item.cloudId) {
         if(!tv) detailScroll.scrollToItem(0)
-        for(attempt in 0 until 6) {
-            withFrameNanos { }
-            if(runCatching { playFocus.requestFocus() }.getOrDefault(false)) break
-        }
         entrance.animateTo(1f,tween(120,easing=LinearOutSlowInEasing))
+    }
+    // Claim initial Play focus both before and after detail metadata arrives, without
+    // stealing it back once the viewer has used the remote.
+    LaunchedEffect(item.cloudId,details?.summary?.cloudId) {
+        if(interaction!=0) return@LaunchedEffect
+        repeat(10) {
+            withFrameNanos { }
+            if(interaction!=0) return@LaunchedEffect
+            if(!playFocused) runCatching {playFocus.requestFocus()}
+            if(playFocused) return@LaunchedEffect
+            delay(40)
+        }
     }
     BackHandler(onBack = onBack)
     if(showRecommend) RecommendTitleDialog(state,item) { showRecommend=false }
@@ -3766,7 +3774,8 @@ fun SourcePickerOverlay(state: AppState, selection: SourceSelection) {
         groups.add(com.miflix.native2.data.SourcePickerGroupingRP259.Group(nativeId, "BruniO + TorBox"))
     }
     if(state.nativePriorityRP295) groups.sortBy {it.id!=nativeId}
-    val filteredStreams=com.miflix.native2.data.SourcePickerGroupingRP259.filtered(selection.streams,addonFilter)
+    val matchingStreams=com.miflix.native2.data.SourcePickerGroupingRP259.filtered(selection.streams,addonFilter)
+    val filteredStreams=remember(matchingStreams,selection.item.type) {if(selection.item.type in listOf("movie","series")) com.miflix.native2.data.SourcePickerGroupingRP259.largestFirst(matchingStreams) else matchingStreams}
     val pages=remember(selection.workGeneration,selection.workSequence) {mutableStateMapOf<String,Int>()}
     val sizes=state.sourcePageSizesRP12()
     val groupKey=com.miflix.native2.data.SourcePickerGroupingRP259::rowKey
