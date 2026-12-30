@@ -5,6 +5,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TvScreensRP287Test {
+    @Test fun seriesAndMoviesHaveDifferentDetailShortcuts() {
+        assertEquals("episodes",tvDetailShortcutRP315("series"))
+        assertEquals("trailer",tvDetailShortcutRP315("movie"))
+    }
     @Test fun longerTitlesAreNeverDrawnBigger() {
         val sizes=listOf(4,16,17,26,27,44,45,90).map {tvHeroSizeRP287("x".repeat(it))}
         assertEquals(sizes.sortedDescending(),sizes);assertTrue(sizes.last()>=24)

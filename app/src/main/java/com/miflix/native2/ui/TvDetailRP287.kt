@@ -2,6 +2,8 @@
 package com.miflix.native2.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.*
@@ -25,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -68,18 +71,17 @@ internal fun TvTabStripRP287(tabs:List<Pair<String,String>>,open:String,modifier
 @Composable
 internal fun TvDetailPanelRP287(state:AppState,item:MediaSummary,details:MediaDetails?,cast:List<CastMember>,tab:String,modifier:Modifier,
         similar:List<MediaSummary>,similarLoading:Boolean,similarLoaded:Boolean,castFocus:FocusRequester,similarFocus:FocusRequester,
-        onTab:(String)->Unit,onEpisodeOptions:(EpisodeSummary)->Unit) {
-    val tabs=buildList {
-        if(item.type=="series") add("episodes" to tr("Episodios","Episodes"))
-        if(!state.kidsMode) add("cast" to tr("Reparto","Cast"))
-        add("similar" to tr("Similares","Similar"))
-        add("info" to "Info")
-    }
+        episodeFocus:FocusRequester,onEpisodeOptions:(EpisodeSummary)->Unit) {
     Column(modifier) {
-        TvTabStripRP287(tabs,tab,onOpen=onTab)
-        Spacer(Modifier.height(8.dp))
+        Text(when(tab) {
+            "episodes"->tr("Episodios","Episodes")
+            "cast"->tr("Reparto","Cast")
+            "similar"->tr("Similares","Similar")
+            else->if(state.kidsMode) tr("Información","Information") else tr("Información y comentarios","Info & comments")
+        },color=Color.White,fontSize=18.sp,fontWeight=FontWeight.SemiBold,
+            modifier=Modifier.fillMaxWidth().padding(start=6.dp,top=7.dp,bottom=10.dp))
         when(tab) {
-            "episodes"->TvEpisodesRP287(state,item,details,onEpisodeOptions)
+            "episodes"->TvEpisodesRP287(state,item,details,episodeFocus,onEpisodeOptions)
             "cast"->if(cast.isEmpty()) TvNoteRP287(tr("El reparto no está disponible.","The cast is not available."),Modifier.padding(14.dp)) else
                 LazyVerticalGrid(GridCells.Fixed(4),Modifier.fillMaxSize().tvFadeRP287(top=6.dp),contentPadding=PaddingValues(top=12.dp,bottom=60.dp),
                     horizontalArrangement=Arrangement.spacedBy(6.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
@@ -112,10 +114,11 @@ internal fun TvDetailPanelRP287(state:AppState,item:MediaSummary,details:MediaDe
 }
 
 @Composable
-private fun TvEpisodesRP287(state:AppState,item:MediaSummary,details:MediaDetails?,onOptions:(EpisodeSummary)->Unit) {
+private fun TvEpisodesRP287(state:AppState,item:MediaSummary,details:MediaDetails?,episodeFocus:FocusRequester,onOptions:(EpisodeSummary)->Unit) {
     val saved=state.progress[item.cloudId]
-    val list=rememberLazyListState()
     val current=state.episodes.indexOfFirst {it.season==saved?.season && it.episode==saved.episode}
+    val list=rememberLazyListState(initialFirstVisibleItemIndex=current.coerceAtLeast(0))
+    val firstVisible by remember(list) {derivedStateOf {list.firstVisibleItemIndex}}
     LaunchedEffect(item.cloudId,state.currentSeason,state.episodes.size) {if(state.episodes.isNotEmpty()) list.scrollToItem(current.coerceAtLeast(0))}
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Box(Modifier.weight(1f)) {if((details?.seasonCount ?: 0)>0) SeasonSelector(state,details?.seasonCount ?: 0,Modifier.fillMaxWidth())}
@@ -124,7 +127,7 @@ private fun TvEpisodesRP287(state:AppState,item:MediaSummary,details:MediaDetail
     }
     LazyColumn(Modifier.fillMaxSize().tvFadeRP287(top=6.dp),state=list,contentPadding=PaddingValues(start=6.dp,end=6.dp,top=10.dp,bottom=60.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
         itemsIndexed(state.episodes,key={_,it->"${it.season}:${it.episode}"}) {i,ep->
-            TvEpisodeRowRP287(ep,state.hideEpisodeSpoilersRP20(item,ep),progress=saved?.percent?.takeIf {i==current},left=MobileHomeFormatRP274.minutesLeft(saved).takeIf {i==current},watched=state.episodeWatched(item,ep),onHold={onOptions(ep)}) {
+            TvEpisodeRowRP287(ep,state.hideEpisodeSpoilersRP20(item,ep),modifier=if(i==firstVisible) Modifier.focusRequester(episodeFocus) else Modifier,progress=saved?.percent?.takeIf {i==current},left=MobileHomeFormatRP274.minutesLeft(saved).takeIf {i==current},watched=state.episodeWatched(item,ep),onHold={onOptions(ep)}) {
                 state.launch {state.socialAction {state.playEpisode(ep)}}
             }
         }
@@ -160,25 +163,28 @@ internal fun TvEpisodeRowRP287(ep:EpisodeSummary,hidden:Boolean,modifier:Modifie
 /** Left side of Detalle: name, facts, synopsis and the main actions. [panel] is the list on the right. */
 @Composable
 internal fun TvDetailLayoutRP287(state:AppState,item:MediaSummary,details:MediaDetails?,playFocus:FocusRequester,modifier:Modifier,onBack:()->Unit,onPlayFocus:(Boolean)->Unit,
-        onPlay:()->Unit,onTrailer:()->Unit,onMore:()->Unit,panel:@Composable (Modifier)->Unit) {
+        onPlay:()->Unit,onTrailer:()->Unit,onMore:()->Unit,tab:String,onTab:(String)->Unit,panel:@Composable (Modifier)->Unit) {
     val saved=state.progress[item.cloudId]
     val resume=(saved?.season ?: 0)>0 && (saved?.episode ?: 0)>0 && (saved?.percent ?: 0.0)<96.0
-    Row(modifier.fillMaxSize().padding(start=TvLookRP286.margin,end=TvLookRP286.margin-6.dp),horizontalArrangement=Arrangement.spacedBy(30.dp)) {
+    BoxWithConstraints(modifier.fillMaxSize().padding(start=TvLookRP286.margin,end=TvLookRP286.margin-6.dp)) {
+      val panelWidth=(maxWidth*.46f).coerceAtMost(414.dp)
+      val compactHeight=maxHeight<390.dp
+      Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(24.dp)) {
         Box(Modifier.weight(1f).fillMaxHeight()) {
             Row(Modifier.padding(top=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                 BackIconButton(onClick=onBack)
                 WatchedFriendsBadgeRP93(state,item)
             }
-            Column(Modifier.align(Alignment.BottomStart).padding(bottom=44.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+            Column(Modifier.align(Alignment.BottomStart).padding(bottom=if(compactHeight) 16.dp else 32.dp),verticalArrangement=Arrangement.spacedBy(if(compactHeight) 6.dp else 8.dp)) {
                 state.assistantDescriptionRP157?.let {Text(it,color=TvSkinRP287.muted,fontSize=13.sp,lineHeight=18.sp,maxLines=2,overflow=TextOverflow.Ellipsis)}
                 observeCardFreshness(item)?.let {CardFreshnessTag(it,Modifier)}
-                TvTitleRP287(item.title,size=tvHeroSizeRP287(item.title),lines=if(item.title.length>44) 3 else 2)
+                TvTitleRP287(item.title,size=if(compactHeight) minOf(34,tvHeroSizeRP287(item.title)) else tvHeroSizeRP287(item.title),lines=if(!compactHeight && item.title.length>44) 3 else 2)
                 val seasons=details?.seasonCount?.takeIf {item.type=="series" && it>0}?.let {if(it==1) tr("1 temporada","1 season") else "$it "+tr("temporadas","seasons")}
                 val facts=listOfNotNull(details?.genres?.firstOrNull() ?: if(item.type=="series") tr("Serie","Series") else tr("Película","Movie"),item.year,seasons ?: details?.runtimeText,
                     item.rating.takeIf {it>0}?.let {"★ %.1f".format(it)}).filter {it.isNotBlank()}.joinToString("  ·  ")
                 Text(facts,color=Color.White,fontSize=15.sp,lineHeight=20.sp,fontWeight=FontWeight.Medium,maxLines=2)
                 if(state.selectedUpcoming && !details?.releaseDate.isNullOrBlank()) Text(tr("Próximamente","Coming soon")+" · ${details?.releaseDate}",color=Color.White,fontSize=15.sp,lineHeight=20.sp,fontWeight=FontWeight.SemiBold)
-                if(item.overview.isNotBlank()) Text(item.overview,color=TvLookRP286.ink,fontSize=15.sp,lineHeight=21.sp,maxLines=3,overflow=TextOverflow.Ellipsis)
+                if(item.overview.isNotBlank()) Text(item.overview,color=TvLookRP286.ink,fontSize=15.sp,lineHeight=21.sp,maxLines=if(compactHeight) 2 else 3,overflow=TextOverflow.Ellipsis)
                 val label=when {
                     state.selectedUpcoming->if(item.cloudId in state.favorites) tr("Te avisaremos","Reminder set") else tr("Avisarme","Notify me")
                     item.type=="movie" && (saved?.percent ?: 0.0) in 1.0..95.0->tr("Continuar","Resume")
@@ -193,13 +199,29 @@ internal fun TvDetailLayoutRP287(state:AppState,item:MediaSummary,details:MediaD
                     }
                     else->tr("Reproducir","Play")
                 }
-                Row(Modifier.padding(top=8.dp).focusGroup(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(9.dp)) {
-                    TvPillRP286(label,if(!state.selectedUpcoming) "play" else if(item.cloudId in state.favorites) "check" else "bell",Modifier.weight(1f,fill=false).focusRequester(playFocus),onFocus=onPlayFocus,onHold=onMore,onClick=onPlay)
+                // The captions have a fixed height: focus and translation never shift the circles.
+                Row(Modifier.fillMaxWidth().padding(top=4.dp).focusGroup(),verticalAlignment=Alignment.Bottom,horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    TvDetailCaptionActionRP315(
+                        if(state.selectedUpcoming) tr("Avisarme","Notify me") else if(label.startsWith(tr("Continuar","Resume")) || (item.type=="series" && resume)) tr("Continuar","Resume") else tr("Reproducir","Play"),
+                        label,if(!state.selectedUpcoming) "play" else if(item.cloudId in state.favorites) "check" else "bell",
+                        Modifier.weight(2.3f),buttonModifier=Modifier.focusRequester(playFocus).fillMaxWidth(),iconOnly=false,
+                        displayLabel=if(item.type=="series" && !state.selectedUpcoming && (label.startsWith(tr("Continuar T","Continue S")) || label.startsWith(tr("Reproducir T","Play S")))) label.substringAfter(' ') else label,onFocus=onPlayFocus,onHold=onMore,onClick=onPlay)
                     val added=item.cloudId in state.favorites
-                    TvPillRP286(if(added) tr("Quitar de Mi lista","Remove from My List") else tr("Mi lista","My List"),if(added) "check" else "plus",iconOnly=true) {state.toggleFavorite(item)}
-                    TvPillRP286(tr("Tráiler","Trailer"),"trailer",iconOnly=true,onClick=onTrailer)
-                    if(!state.kidsMode) TvPillRP286(tr("Sala compartida","Watch Party"),"friends",iconOnly=true) {state.screen=Screen.WATCH_PARTY}
-                    TvPillRP286(tr("Más opciones","More options"),"more",iconOnly=true,onClick=onMore)
+                    TvDetailCaptionActionRP315(tr("Mi lista","My List"),if(added) tr("Quitar de Mi lista","Remove from My List") else tr("Mi lista","My List"),
+                        if(added) "check" else "plus",Modifier.weight(1f)) {state.toggleFavorite(item)}
+                    if(tvDetailShortcutRP315(item.type)=="episodes") {
+                        TvDetailCaptionActionRP315(tr("Episodios","Episodes"),tr("Episodios","Episodes"),"list",Modifier.weight(1.1f),selected=tab=="episodes") {onTab("episodes")}
+                    } else {
+                        TvDetailCaptionActionRP315(tr("Tráiler","Trailer"),tr("Tráiler","Trailer"),"trailer",Modifier.weight(1f),onClick=onTrailer)
+                    }
+                    if(!state.kidsMode) TvDetailCaptionActionRP315(tr("Sala compartida","Watch Party"),tr("Sala compartida","Watch Party"),"friends",Modifier.weight(1f)) {state.screen=Screen.WATCH_PARTY}
+                    TvDetailCaptionActionRP315(tr("Más opciones","More options"),tr("Más opciones","More options"),"more",Modifier.weight(1f),onClick=onMore)
+                }
+                // These are navigation controls, not a second set of buttons in the right panel.
+                Row(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
+                    if(!state.kidsMode) TvTextTabRP287(tr("Reparto","Cast"),tab=="cast",Modifier.weight(1f),strong=true) {onTab("cast")}
+                    TvTextTabRP287(tr("Similares","Similar"),tab=="similar",Modifier.weight(1f),strong=true) {onTab("similar")}
+                    TvTextTabRP287("Info",tab=="info",Modifier.weight(1f),strong=true) {onTab("info")}
                 }
                 val left=MobileHomeFormatRP274.minutesLeft(saved)
                 if(!state.selectedUpcoming && left!=null && (saved?.percent ?: 0.0) in 1.0..95.0) Row(Modifier.padding(top=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -208,6 +230,35 @@ internal fun TvDetailLayoutRP287(state:AppState,item:MediaSummary,details:MediaD
                 }
             }
         }
-        panel(Modifier.width(414.dp).fillMaxHeight())
+        panel(Modifier.width(panelWidth).fillMaxHeight())
+      }
+    }
+}
+
+/** The dedicated episode shortcut is only available for series; movies retain Trailer. */
+internal fun tvDetailShortcutRP315(type:String)=if(type=="series") "episodes" else "trailer"
+
+@Composable
+private fun TvDetailCaptionActionRP315(caption:String,label:String,icon:String,modifier:Modifier=Modifier,
+    buttonModifier:Modifier=Modifier,iconOnly:Boolean=true,selected:Boolean=false,displayLabel:String=label,onFocus:(Boolean)->Unit={},
+    onHold:(()->Unit)?=null,onClick:()->Unit) {
+    var focused by remember {mutableStateOf(false)}
+    val captionInk=if(focused || selected) Color.White else TvSkinRP287.muted
+    Column(modifier, horizontalAlignment=Alignment.CenterHorizontally) {
+        Box(Modifier.fillMaxWidth().height(32.dp),contentAlignment=Alignment.BottomCenter) {
+            Text(caption,color=captionInk,fontSize=11.sp,lineHeight=13.sp,fontWeight=if(focused || selected) FontWeight.SemiBold else FontWeight.Medium,
+                textAlign=TextAlign.Center,maxLines=2,overflow=TextOverflow.Ellipsis,modifier=Modifier.padding(bottom=4.dp))
+        }
+        val ink=if(focused) TvLookRP286.dark else Color.White
+        Row(buttonModifier.height(44.dp).then(if(iconOnly) Modifier.width(44.dp) else Modifier)
+            .onFocusChanged {if(focused!=it.isFocused) {focused=it.isFocused;onFocus(it.isFocused)}}
+            .remotePressRP287(label,onClick,onHold)
+            .background(if(focused) Color.White else TvLookRP286.glass,CircleShape)
+            .then(if(selected && !focused) Modifier.border(1.dp,Color.White.copy(alpha=.8f),CircleShape) else Modifier)
+            .padding(horizontal=if(iconOnly) 0.dp else 10.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally)) {
+            MobileGlyphRP274(icon,tint=ink,filled=icon=="play",size=if(icon=="play") 14.dp else 19.dp)
+            if(!iconOnly) Text(displayLabel,color=ink,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
+        }
     }
 }

@@ -675,6 +675,12 @@ internal object UpdateNotes {
     private val rp312Changes=listOf(
         "RP312: al buscar en TV, derecha desde el teclado empieza en el primer resultado; las consultas y filtros nuevos reinician la lista sin robar el foco al escribir." to "RP312: when searching on TV, Right from the keyboard starts at the first result; new queries and filters reset the list without stealing focus while typing."
     )
+    private val rp315Changes=if(mobileReleaseRP135 || BuildConfig.BRUNIO_LITE) listOf(
+        "RP315: mejoras de navegación y etiquetas de acciones en los detalles de BruniO TV. Sin cambios visuales en esta edición." to "RP315: TV detail navigation and action captions improved. No visual changes in this edition."
+    ) else listOf(
+        "RP315: etiquetas bilingües sobre los botones de Detalles, acceso directo a Episodios desde la izquierda y Reparto, Similares e Info en el mismo bloque." to "RP315: bilingual captions above detail actions, direct Episodes access from the left, and Cast, Similar and Info in the same control area.",
+        "En series, el botón Episodios reemplaza al tráiler, que sigue en Más opciones; el foco inicial se mantiene en Reproducir." to "For series, Episodes replaces Trailer, which remains in More options; initial focus stays on Play."
+    )
     private val rp314Changes=if(mobileReleaseRP135) listOf(
         "RP314: widget Seguir viendo con carátulas, progreso y acceso directo a la película, el episodio actual o el siguiente disponible." to "RP314: Continue Watching home-screen widget with artwork, progress and direct access to the movie, current episode or next available episode.",
         "Widgets Calendario y Próximamente con el nuevo estilo oscuro de BruniO." to "Calendar and Coming Up widgets refreshed with BruniO's dark design."
@@ -688,7 +694,7 @@ internal object UpdateNotes {
     ) else listOf(
         "RP313: mejoras al transmitir desde BruniO Mobile. Esta edición no tiene cambios visibles." to "RP313: Casting improvements in BruniO Mobile. This edition has no visible changes."
     )
-    val changes=rp314Changes+rp313Changes+rp312Changes+rp311Changes+rp310Changes+rp309Changes+rp308Changes+rp307Changes+rp306Changes+rp305Changes+rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
+    val changes=rp315Changes+rp314Changes+rp313Changes+rp312Changes+rp311Changes+rp310Changes+rp309Changes+rp308Changes+rp307Changes+rp306Changes+rp305Changes+rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
         "RP298: Las fuentes nativas ahora se llaman BruniO + TorBox. Con TorBox activo, BruniO prueba siempre el siguiente enlace si uno falla." to
             "RP298: Native sources are now called BruniO + TorBox. With TorBox on, BruniO always tries the next link if one fails.",
         "RP297: TorBox explica por qué no hay enlaces y permite mostrar todos los idiomas." to

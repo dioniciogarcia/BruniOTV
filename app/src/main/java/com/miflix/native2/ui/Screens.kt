@@ -1157,8 +1157,12 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
     if(tv) {
         TvDetailLayoutRP287(state,item,details,playFocus,
             Modifier.onPreviewKeyEvent { event -> if(event.type==KeyEventType.KeyDown) interaction++;false }.graphicsLayer {alpha=.4f+.6f*entrance.value;translationY=(1f-entrance.value)*10.dp.toPx()},
-            onBack=onBack,onPlayFocus={playFocused=it},onPlay={if(state.selectedUpcoming) state.remindMe(item) else playTitle()},onTrailer={showTitleTrailerRP31=true},onMore={showMore=true}) {area->
-            TvDetailPanelRP287(state,item,details,cast,tab,area,similar,similarLoading,similarLoaded,creditsFocus,similarFocus,{tab=it},{episodeChoice=it})
+            onBack=onBack,onPlayFocus={playFocused=it},onPlay={if(state.selectedUpcoming) state.remindMe(item) else playTitle()},onTrailer={showTitleTrailerRP31=true},onMore={showMore=true},
+            tab=tab,onTab={section->
+                tab=section
+                if(section=="episodes" && state.episodes.isNotEmpty()) jumpTo(1,episodeFocus)
+            }) {area->
+            TvDetailPanelRP287(state,item,details,cast,tab,area,similar,similarLoading,similarLoaded,creditsFocus,similarFocus,episodeFocus,{episodeChoice=it})
         }
         return@AppShell
     }
