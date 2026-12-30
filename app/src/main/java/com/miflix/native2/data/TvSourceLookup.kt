@@ -82,6 +82,9 @@ internal class TvSourceLookup {
         return batch.rows
     }
 
+    /** Partial results are usable, but do not cache an incomplete expanded search as final. */
+    fun markPartialRP308() {hadFailure=true}
+
     fun counted(key: String, counts: NativeSearchCounts) {
         reports.computeIfPresent(key) { _, report -> report.copy(native = counts) }
     }

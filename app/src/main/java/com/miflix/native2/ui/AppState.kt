@@ -2104,7 +2104,7 @@ class AppState(context: Context) {
             kotlinx.coroutines.withTimeout(10000) { nativeSources.searchCounted(owner!!,token,listOf(detail.originalTitle,
                 if(com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(audioLanguage))
                     try {tmdb.spanishTitle(item).ifBlank {item.title}} catch(e: CancellationException) {throw e} catch(_: Exception) {item.title}
-                else item.title,item.title,detail.summary.title),item.type,item.year,season,episode,streamSizeBytes,audioLanguage,spanishOnly=nativeSpanishOnlyRP77,sizeAscending=nativeSizeAscendingRP77) }.also {counts=it.counts}.rows
+                else item.title,item.title,detail.summary.title),item.type,item.year,season,episode,streamSizeBytes,audioLanguage,spanishOnly=nativeSpanishOnlyRP77,sizeAscending=nativeSizeAscendingRP77,imdbId=imdb) }.also {counts=it.counts;if(!it.complete) tv?.markPartialRP308()}.rows
         } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             failure=tr("TorBox: tiempo agotado","TorBox: timed out")
@@ -2143,7 +2143,7 @@ class AppState(context: Context) {
         addonLimitRevisionRP7++;invalidatePlaybackWork()
     }
     internal fun sourcePageSizesRP12():Map<String,Int> =
-        activeVodManifestsRP295().associate {com.miflix.native2.data.SourcePickerGroupingRP259.installedKey(AddonPriorityRP2.id(it)) to addonLimitRP7(it)}
+        activeVodManifestsRP295().associate {com.miflix.native2.data.SourcePickerGroupingRP259.installedKey(AddonPriorityRP2.id(it)) to addonLimitRP7(it)} + (if(nativePriorityRP295) mapOf(TvSourceLookup.NATIVE to 0) else emptyMap())
     private var addonOrderRevision by mutableIntStateOf(0)
     var addonOrderLoading by mutableStateOf(false)
         private set

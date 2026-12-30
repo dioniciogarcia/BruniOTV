@@ -19,7 +19,7 @@ data class NativeSource(val hash: String,val fileName: String,val fileSize: Long
 
 /** Why a native search did or did not list files. Counts only, never names or addresses. */
 data class NativeSearchCounts(val releases:Int=0,val cached:Int=0,val hiddenByLanguage:Int=0,val hiddenBySize:Int=0)
-internal data class NativeSearchResult(val rows:List<StreamChoice>,val counts:NativeSearchCounts)
+internal data class NativeSearchResult(val rows:List<StreamChoice>,val counts:NativeSearchCounts,val complete:Boolean=true)
 
 /** Native search → cached-file verification → selected file resolution. No Stremio manifest needed. */
 class NativeSourceRepository(private val cacheResolvedLinks:Boolean=false,private val transport: suspend (String,String,Map<String,String>,String?,String) -> String =
@@ -57,18 +57,31 @@ class NativeSourceRepository(private val cacheResolvedLinks:Boolean=false,privat
     private fun fileName(file: JSONObject)=file.optString("name").ifBlank { file.optString("short_name") }
     suspend fun search(owner: String,token: String,titles: List<String>,type: String,year: String,season: Int,episode: Int,maxBytes: Long,preferredAudio: String = "",spanishOnly:Boolean=false,sizeAscending:Boolean=false): List<StreamChoice> =
         searchCounted(owner,token,titles,type,year,season,episode,maxBytes,preferredAudio,spanishOnly,sizeAscending).rows
-    internal suspend fun searchCounted(owner: String,token: String,titles: List<String>,type: String,year: String,season: Int,episode: Int,maxBytes: Long,preferredAudio: String = "",spanishOnly:Boolean=false,sizeAscending:Boolean=false): NativeSearchResult = lock.withLock {
+    internal suspend fun searchCounted(owner: String,token: String,titles: List<String>,type: String,year: String,season: Int,episode: Int,maxBytes: Long,preferredAudio: String = "",spanishOnly:Boolean=false,sizeAscending:Boolean=false,imdbId:String=""): NativeSearchResult = lock.withLock {
         val names=titles.filter { it.isNotBlank() }.distinctBy { NativeSourceMatching.normalize(it) }.take(6)
         val identity=NativeSourceMatching.Identity(names,type,year,season,episode)
         val fingerprint=java.security.MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString("") { "%02x".format(it) }
-        val cacheKey=listOf(fingerprint,names.joinToString("|"),type,year,season,episode,maxBytes,preferredAudio,spanishOnly,sizeAscending).joinToString(":")
+        val cacheKey=listOf(fingerprint,imdbId,names.joinToString("|"),type,year,season,episode,maxBytes,preferredAudio,spanishOnly,sizeAscending).joinToString(":")
         if(lastOwner==owner && lastQuery==cacheKey && System.currentTimeMillis()-lastAt<120_000) return@withLock lastResults
         // Reuse season queries across episodes; cache exact-episode queries independently.
         val indexKey=listOf(owner,fingerprint,names.joinToString("|"),type,year,season,preferredAudio).joinToString(":")
         val queries=(NativeSearchPlan.queries(names,type,year,season,preferredAudio)+
             if(type=="series") NativeSearchPlan.episodeQueries(names,season,episode) else emptyList()).distinct()
         val outcomes=supervisorScope {
-            queries.map {query -> async {
+            // Start discovery first, alongside the existing index requests. No account token goes to the index.
+            val discovery=NativeDiscoveryRP308.url(imdbId,type,season,episode)?.let {url->async {
+                val key="$indexKey|discovery:$imdbId:$episode"
+                pages[key]?.takeIf {System.currentTimeMillis()-it.at<120_000}?.let {return@async Result.success(it.hits)}
+                try {
+                    val raw=withTimeoutOrNull(QUERY_MS) {transport(url,"Discovery",emptyMap(),null,"application/json")}
+                        ?: error("Discovery · connection unavailable")
+                    val hits=NativeDiscoveryRP308.parse(raw)
+                    if(pages.size>=32) pages.minByOrNull {it.value.at}?.key?.let {pages.remove(it)}
+                    pages[key]=SearchPage(System.currentTimeMillis(),hits)
+                    Result.success(hits)
+                } catch(e:CancellationException) {throw e} catch(e:Exception) {Result.failure<List<JSONObject>>(e)}
+            }}
+            val indexed=queries.map {query -> async {
                 val key="$indexKey|$query"
                 pages[key]?.takeIf {System.currentTimeMillis()-it.at<120_000}?.let {return@async Result.success(it.hits)}
                 try {
@@ -83,7 +96,8 @@ class NativeSourceRepository(private val cacheResolvedLinks:Boolean=false,privat
                     pages[key]=SearchPage(System.currentTimeMillis(),hits)
                     Result.success(hits)
                 } catch(e: CancellationException) {throw e} catch(e:Exception) {Result.failure<List<JSONObject>>(e)}
-            } }.awaitAll()
+            } }
+            (listOfNotNull(discovery)+indexed).awaitAll()
         }
         if(outcomes.isNotEmpty() && outcomes.all {it.isFailure}) throw outcomes.first().exceptionOrNull()!!
         val hits=outcomes.flatMap {it.getOrNull().orEmpty()}
@@ -94,12 +108,16 @@ class NativeSourceRepository(private val cacheResolvedLinks:Boolean=false,privat
             .sortedWith(compareBy<JSONObject> {if(StreamLanguagePriority.prefersSpanish(preferredAudio)) StreamLanguagePriority.rank("",it.optString("title"))
                 else if(StreamLanguagePriority.prefersKorean(preferredAudio)) {if(StreamLanguagePriority.hasAudio("",it.optString("title"),"ko")) 0 else if(StreamLanguagePriority.rank("",it.optString("title"))==2) 1 else 2} else 0}
                 .thenBy {if(StreamLanguagePriority.prefersSpanish(preferredAudio)) StreamLanguagePriority.spanishVariantRank("",it.optString("title")) else 0}
-                .thenBy {if(type=="series" && NativeSourceMatching.episodeMatches(it.optString("title"),season,episode)) 0 else 1}).take(80)
-        if(candidates.isEmpty()) return@withLock NativeSearchResult(emptyList(),NativeSearchCounts())
+                .thenBy {if(type=="series" && NativeSourceMatching.episodeMatches(it.optString("title"),season,episode)) 0 else 1})
+        if(candidates.isEmpty()) return@withLock NativeSearchResult(emptyList(),NativeSearchCounts(),outcomes.all {it.isSuccess})
         // File lists of large packs are heavy. Small groups keep each answer short, and one failed group keeps the rest.
         val groups=supervisorScope {
-            candidates.map { it.getString("hash").lowercase(Locale.ROOT) }.chunked(CHECK_SIZE).map { hashes -> async {
-                try { Result.success(api("torrents/checkcached?hash=${hashes.joinToString(",")}&format=object&list_files=true",token).optJSONObject("data") ?: JSONObject()) }
+            candidates.map { it.getString("hash").lowercase(Locale.ROOT) }.chunked(if(imdbId.isNotBlank()) 40 else CHECK_SIZE).map { hashes -> async {
+                try {
+                    val data=withTimeoutOrNull(5000L) {api("torrents/checkcached?hash=${hashes.joinToString(",")}&format=object&list_files=true",token).optJSONObject("data") ?: JSONObject()}
+                        ?: error("TorBox · connection unavailable")
+                    Result.success(data)
+                }
                 catch(e: CancellationException) { throw e } catch(e: Exception) { Result.failure<JSONObject>(e) }
             } }.awaitAll()
         }
@@ -122,7 +140,7 @@ class NativeSourceRepository(private val cacheResolvedLinks:Boolean=false,privat
         }
         val sorted=StreamOrdering.sorted(results, preferredAudio,nativeSizeAscending=sizeAscending,nativeSpanishOnly=spanishOnly)
         lastOwner=owner;lastQuery=cacheKey;lastAt=System.currentTimeMillis()
-        lastResults=NativeSearchResult(sorted,NativeSearchCounts(candidates.size,available,otherLanguage,tooLarge))
+        lastResults=NativeSearchResult(sorted,NativeSearchCounts(candidates.size,available,otherLanguage,tooLarge),groups.all {it.isSuccess} && outcomes.all {it.isSuccess})
         // An incomplete check is shown, but never kept as the answer for the next two minutes.
         if(groups.any { it.isFailure } || outcomes.any {it.isFailure}) lastQuery=""
         lastResults
