@@ -672,7 +672,14 @@ internal object UpdateNotes {
         "RP311: reproducción móvil en pantalla externa con controles en el teléfono, archivos locales y cambio de pantalla sin reiniciar el reproductor." to "RP311: mobile playback on an external display with phone controls, local files and display switching without restarting the player.",
         "RP311: audio local y controles de audífonos durante la reproducción en pantalla externa; audio dual según el dispositivo." to "RP311: local audio and headset controls during external display playback; dual audio depends on the device."
     )
-    val changes=rp311Changes+rp310Changes+rp309Changes+rp308Changes+rp307Changes+rp306Changes+rp305Changes+rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
+    private val rp312Changes=if(mobileReleaseRP135) listOf(
+        "RP312: al transmitir a Google TV o Chromecast puedes elegir subtítulos desde el control del celular o la tableta." to "RP312: When casting to Google TV or Chromecast, you can choose subtitles from the phone or tablet remote.",
+        "RP312: Audio muestra las pistas que informa la TV u otros enlaces por idioma, que siguen en el mismo minuto." to "RP312: Audio shows the tracks the TV reports, or other links by language that continue at the same minute.",
+        "RP312: el control de transmisión recupera el fondo difuminado con cualquier tema y muestra volumen, calidad y título del episodio." to "RP312: The Cast remote keeps its blurred background with any theme and shows volume, quality and episode title."
+    ) else listOf(
+        "RP312: mejoras al transmitir desde BruniO Mobile. Esta edición no tiene cambios visibles." to "RP312: Casting improvements in BruniO Mobile. This edition has no visible changes."
+    )
+    val changes=rp312Changes+rp311Changes+rp310Changes+rp309Changes+rp308Changes+rp307Changes+rp306Changes+rp305Changes+rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
         "RP298: Las fuentes nativas ahora se llaman BruniO + TorBox. Con TorBox activo, BruniO prueba siempre el siguiente enlace si uno falla." to
             "RP298: Native sources are now called BruniO + TorBox. With TorBox on, BruniO always tries the next link if one fails.",
         "RP297: TorBox explica por qué no hay enlaces y permite mostrar todos los idiomas." to
