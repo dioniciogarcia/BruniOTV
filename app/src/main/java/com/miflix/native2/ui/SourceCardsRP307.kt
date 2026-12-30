@@ -166,7 +166,9 @@ internal fun TvSourcesRP307(state:AppState,selection:SourceSelection) {
     val groups=SourcePickerGroupingRP259.groups(state.orderedSourceAddonsRP2(),selection.streams).toMutableList()
     if(native in selection.providerReports && groups.none {it.id==native}) groups.add(SourcePickerGroupingRP259.Group(native,"BruniO + TorBox"))
     if(state.nativePriorityRP295) groups.sortBy {it.id!=native}
-    val filtered=SourcePickerGroupingRP259.filtered(selection.streams,group)
+    val matching=SourcePickerGroupingRP259.filtered(selection.streams,group)
+    // Films and series list the largest file first; live links keep their own order.
+    val filtered=remember(matching,selection.item.type) {if(selection.item.type in listOf("movie","series")) SourcePickerGroupingRP259.largestFirst(matching) else matching}
     val pages=remember(selection.workGeneration,selection.workSequence) {mutableStateMapOf<String,Int>()}
     val sizes=state.sourcePageSizesRP12()
     val rowKey=SourcePickerGroupingRP259::rowKey

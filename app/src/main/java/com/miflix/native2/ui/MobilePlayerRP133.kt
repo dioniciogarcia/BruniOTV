@@ -232,7 +232,7 @@ internal fun MobileSourcesRP133(state:AppState,selection:SourceSelection) {
     val owner=state.localExtrasScope()
     val vod=selection.item.type!="tv"
     var addon by remember(selection.item.cloudId,selection.season,selection.episode) {mutableStateOf("")}
-    var sort by remember(selection.item.cloudId,selection.season,selection.episode) {mutableStateOf(NativeCards.Sort.QUALITY)}
+    var sort by remember(selection.item.cloudId,selection.season,selection.episode) {mutableStateOf(NativeCards.Sort.SIZE_DESC)}
     val addons=remember(selection) {
         // With BruniO + TorBox on, the other add-ons are paused, so their tabs would always be empty.
         val native=com.miflix.native2.data.TvSourceLookup.NATIVE in selection.providerReports
@@ -241,7 +241,7 @@ internal fun MobileSourcesRP133(state:AppState,selection:SourceSelection) {
     }
     val visible=remember(selection,addon,sort) {
         val filtered=selection.streams.filter {addon.isBlank() || mobileAddonRP140(it)==addon}
-        if(vod) NativeCards.visible(filtered,sort) else filtered
+        if(!vod) filtered else if(sort==NativeCards.Sort.SIZE_DESC) com.miflix.native2.data.SourcePickerGroupingRP259.largestFirst(filtered) else NativeCards.visible(filtered,sort)
     }
     val playing=state.playerRequest?.takeIf {it.item.cloudId==selection.item.cloudId && it.season==selection.season && it.episode==selection.episode}?.stream
     MobilePanelRP279(tr("Cambiar fuente","Change source"),{state.closeSourcePicker()}) {

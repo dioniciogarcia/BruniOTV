@@ -654,7 +654,15 @@ internal object UpdateNotes {
     private val rp308Changes=listOf(
         "RP308: BruniO + TorBox busca en un índice adicional sin compartir la API key, verifica todas las opciones en TorBox y muestra los resultados unificados sin límite de tarjetas." to "RP308: BruniO + TorBox searches an additional index without sharing your API key, verifies candidates through TorBox and shows the unified results without a card limit."
     )
-    val changes=rp308Changes+rp307Changes+rp306Changes+rp305Changes+rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
+    private val rp309Changes=listOf(
+        "RP309: al elegir enlace manualmente, los archivos más grandes aparecen primero; la reproducción automática no cambia." to "RP309: When you choose a link by hand, the largest files come first; automatic playback is unchanged.",
+        "RP309: Inicio da prioridad a películas ya disponibles en digital y oculta las que siguen solo en cines." to "RP309: Home favors movies already out on digital and hides those still only in theaters.",
+        "RP309: en TV, los detalles abren con Reproducir seleccionado." to "RP309: On TV, details open with Play selected."
+    )+(if(com.miflix.native2.data.LiteEdition.enabled) emptyList() else listOf(
+        "RP309: diseño renovado en enlaces, episodios, audio, subtítulos, cola, calendario, sala y los demás menús." to "RP309: New design for links, episodes, audio, subtitles, queue, calendar, Watch Party and the other menus.",
+        "RP309: ver la lista de episodios ya no pausa el video." to "RP309: Browsing episodes no longer pauses the video."
+    ))
+    val changes=rp309Changes+rp308Changes+rp307Changes+rp306Changes+rp305Changes+rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
         "RP298: Las fuentes nativas ahora se llaman BruniO + TorBox. Con TorBox activo, BruniO prueba siempre el siguiente enlace si uno falla." to
             "RP298: Native sources are now called BruniO + TorBox. With TorBox on, BruniO always tries the next link if one fails.",
         "RP297: TorBox explica por qué no hay enlaces y permite mostrar todos los idiomas." to

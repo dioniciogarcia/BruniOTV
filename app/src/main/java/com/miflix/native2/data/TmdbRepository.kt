@@ -280,10 +280,17 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
     }
 
     suspend fun trending(): List<MediaSummary> = parseList(get("/trending/all/week"), limit = 20)
-    suspend fun popularMovies(): List<MediaSummary> = parseList(get("/movie/popular"), "movie", 20)
+    // Digital release (type 4) with a dated regional release, not the theatrical calendar.
+    private fun homeDigitalFiltersRP309(today:String=java.time.LocalDate.now().toString()) =
+        mapOf("region" to "US","with_release_type" to "4","release_date.lte" to today,"include_adult" to "false")
+    suspend fun popularMovies(): List<MediaSummary> = parseList(get("/discover/movie",
+        homeDigitalFiltersRP309()+("sort_by" to "popularity.desc")), "movie", 20)
     suspend fun popularSeries(): List<MediaSummary> = parseList(get("/tv/popular"), "series", 20)
-    suspend fun topRatedMovies(): List<MediaSummary> = parseList(get("/movie/top_rated"), "movie", 20)
-    suspend fun nowPlayingMovies(): List<MediaSummary> = parseList(get("/movie/now_playing"),"movie",20)
+    suspend fun topRatedMovies(): List<MediaSummary> = parseList(get("/discover/movie",
+        homeDigitalFiltersRP309()+mapOf("sort_by" to "vote_average.desc","vote_count.gte" to "300")), "movie", 20)
+    suspend fun nowPlayingMovies(): List<MediaSummary> = parseList(get("/discover/movie",
+        homeDigitalFiltersRP309()+mapOf("sort_by" to "popularity.desc",
+            "release_date.gte" to java.time.LocalDate.now().minusDays(90).toString())),"movie",20)
     suspend fun topRatedSeries(): List<MediaSummary> = parseList(get("/tv/top_rated"),"series",20)
     private val tasteKeywords=linkedMapOf<String,Set<Int>>()
     private suspend fun keywordIds(item:MediaSummary):Set<Int> {
@@ -474,11 +481,11 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
 
     suspend fun discoverGenre(genreId: Int): List<MediaSummary> = discoverMovieGenre(genreId, "popularity.desc", 1, 20)
 
-    suspend fun discoverMovieGenre(genreId: Int, sortBy: String = "popularity.desc", pages: Int = 3, limit: Int = 50): List<MediaSummary> =
+    suspend fun discoverMovieGenre(genreId: Int, sortBy: String = "popularity.desc", pages: Int = 3, limit: Int = 50, homeDigital:Boolean=false): List<MediaSummary> =
         discoverPaged(
             path = "/discover/movie",
             type = "movie",
-            baseParams = mapOf("with_genres" to genreId.toString(), "sort_by" to sortBy, "vote_count.gte" to if (sortBy.startsWith("vote_average")) "150" else "0"),
+            baseParams = mapOf("with_genres" to genreId.toString(), "sort_by" to sortBy, "vote_count.gte" to if (sortBy.startsWith("vote_average")) "150" else "0") + if(homeDigital) homeDigitalFiltersRP309() else emptyMap(),
             pages = pages,
             limit = limit
         )
@@ -614,7 +621,14 @@ class TmdbRepository internal constructor(var token:String,private val fetchRP14
         suspend fun part(path: String,type: String,filters: Map<String,String> = emptyMap()): GenreSlice {
             val params=linkedMapOf("language" to locale,"page" to page.toString(),"include_adult" to "false")
             params.putAll(filters)
-            val result=get(path,params)
+            val digital=type=="movie" && key!="coming_soon_home" && path in setOf("/discover/movie","/movie/popular","/movie/top_rated","/movie/now_playing")
+            if(digital) {
+                params.putAll(homeDigitalFiltersRP309(today))
+                if(path=="/movie/top_rated") params.putAll(mapOf("sort_by" to "vote_average.desc","vote_count.gte" to "300"))
+                if(path=="/movie/now_playing") params["release_date.gte"]=java.time.LocalDate.parse(today).minusDays(90).toString()
+                params.putIfAbsent("sort_by","popularity.desc")
+            }
+            val result=get(if(digital) "/discover/movie" else path,params)
             return GenreSlice(parseList(result,type,20),page<result.optInt("total_pages",page).coerceAtMost(500))
         }
         fun genre(id: Int)=mapOf("with_genres" to "$id","sort_by" to "popularity.desc")

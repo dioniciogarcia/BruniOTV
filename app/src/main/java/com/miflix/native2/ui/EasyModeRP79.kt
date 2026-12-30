@@ -173,8 +173,12 @@ internal fun EasyHomeRP79(state:AppState,owner:String) {
     LaunchedEffect(owner) {state.loadEasyRowsRP80()}
     val pool=linkedMapOf("continue" to state.continueWatching.toList(),
         "movies" to state.movies.toList(),"series" to state.series.toList())
+    val today=java.time.LocalDate.now()
+    val confirmed=state.movies.mapTo(hashSetOf()) {it.cloudId}
     if(state.easyRowsMatchRP80) EasyHomeRowsRP80.rows.forEach {row ->
-        pool[row.id]=state.easyRowsRP80[row.id].orEmpty()
+        pool[row.id]=state.easyRowsRP80[row.id].orEmpty().filter {
+            com.miflix.native2.data.HomeReleasePolicyRP309.visible(it,confirmed,today)
+        }
     }
     val positionKey="easy:${state.localExtrasScope()}:${state.interfaceLanguage}"
     val position=remember(positionKey) {state.homePositionsRP165.getOrPut(positionKey) {HomePositionRP165()}}
@@ -291,13 +295,20 @@ private fun EasyDetailsRP79(state:AppState) {
     var synopsisOverflow by remember(item.cloudId) {mutableStateOf(false)}
     var headerFocusedRP85 by remember(item.cloudId) {mutableStateOf(false)}
     val synopsis=summary.overview.ifBlank {item.overview}.ifBlank {tr("Sinopsis no disponible.","Synopsis unavailable.")}
+    var initialInteraction by remember(item.cloudId) {mutableStateOf(false)}
     LaunchedEffect(item.cloudId,details?.summary?.cloudId) {
+        if(initialInteraction) return@LaunchedEffect
         scroll.scrollToItem(0)
-        if(details!=null) {withFrameNanos {};runCatching {playFocus.requestFocus()}}
+        if(details!=null && !state.selectedUpcoming) repeat(6) {
+            withFrameNanos {}
+            if(initialInteraction || runCatching {playFocus.requestFocus()}.getOrDefault(false)) return@LaunchedEffect
+            kotlinx.coroutines.delay(40)
+        }
     }
     if(synopsisOpen) EasySynopsisRP85(item.title,synopsis) {synopsisOpen=false}
     fun showHeader() {scope.launch {withFrameNanos {};scroll.scrollToItem(0)}}
     LazyColumn(Modifier.fillMaxSize().padding(horizontal=28.dp).onPreviewKeyEvent {event ->
+        if(event.type==KeyEventType.KeyDown) initialInteraction=true
         if(headerFocusedRP85 && event.key==Key.DirectionUp && event.type==KeyEventType.KeyDown) showHeader()
         false
     },state=scroll,

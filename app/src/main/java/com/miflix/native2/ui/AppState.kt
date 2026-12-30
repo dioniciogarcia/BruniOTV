@@ -2915,7 +2915,7 @@ class AppState(context: Context) {
         val owner="${localExtrasScope()}:${interfaceLanguage}"
         if(!easyModeRP79 || easyHomeOwnerRP79==owner) return@supervisorScope
         restoreEasySnapshotRP79()
-        val cacheKey="lite-home:$owner"
+        val cacheKey="lite-home-digital-rp309:$owner"
         if(LiteEdition.enabled && (movies.isEmpty() || series.isEmpty())) {
             val cached=kotlinx.coroutines.withContext(Dispatchers.IO) {HomeCatalogCacheRP290.read(appContext,cacheKey,expectedRows=2)}
             if(easyModeRP79 && owner=="${localExtrasScope()}:${interfaceLanguage}") {
@@ -3392,7 +3392,7 @@ class AppState(context: Context) {
         }
     }
 
-    private fun homeCacheKeyRP290()=ratingsKey()+":"+interfaceLanguage
+    private fun homeCacheKeyRP290()="digital-rp309:"+ratingsKey()+":"+interfaceLanguage
     private suspend fun restoreHomeCacheRP290():Boolean {
         if(kidsMode || easyModeRP79 || LiteEdition.enabled) return false
         val key=homeCacheKeyRP290()
@@ -3408,12 +3408,15 @@ class AppState(context: Context) {
         fun current()=owner==ratingsKey() && language==interfaceLanguage
         restoreHomeCacheRP290()
         if(!current()) return@supervisorScope
-        val a = async { runCatching { tmdb.trending() } }
+        val a = async { runCatching { tmdb.trending().filter {it.type=="series"} } }
         val b = async { runCatching { tmdb.popularMovies() } }
         val c = async { runCatching { tmdb.popularSeries() } }
         val d = async { runCatching { tmdb.topRatedMovies() } }
 
-        val results=listOf(a.await(),b.await(),c.await(),d.await())
+        val popular=b.await()
+        val trendingSeries=a.await()
+        val featured=trendingSeries.map {shows -> (shows+popular.getOrDefault(emptyList())).distinctBy {it.cloudId}.sortedByDescending {it.popularity}}
+        val results=listOf(featured,popular,c.await(),d.await())
         listOf(trending,movies,series,topRated).zip(results).forEach {(target,result)->
             result.onSuccess { if(current() && it.isNotEmpty()) target.replaceWith(it) }
         }
@@ -3431,8 +3434,8 @@ class AppState(context: Context) {
         extrasLoading = true
         try {
             supervisorScope {
-                val actionJob = async { runCatching { tmdb.discoverMovieGenre(28, pages = 1, limit = 20) } }
-                val sciFiJob = async { runCatching { tmdb.discoverMovieGenre(878, pages = 1, limit = 20) } }
+                val actionJob = async { runCatching { tmdb.discoverMovieGenre(28, pages = 1, limit = 20, homeDigital=true) } }
+                val sciFiJob = async { runCatching { tmdb.discoverMovieGenre(878, pages = 1, limit = 20, homeDigital=true) } }
                 val netflixJob = async { runCatching { tmdb.discoverProviderType(providers.getValue("netflix"), "movie") } }
                 val disneyJob = async { runCatching { tmdb.discoverProviderType(providers.getValue("disney"), "movie") } }
                 val primeJob = async { runCatching { tmdb.discoverProviderType(providers.getValue("prime"), "movie") } }
@@ -3447,8 +3450,8 @@ class AppState(context: Context) {
                 }
                 val newJob=async { runCatching { tmdb.nowPlayingMovies() } }
                 val bestTvJob=async { runCatching { tmdb.topRatedSeries() } }
-                val comedyJob=async { runCatching { tmdb.discoverMovieGenre(35,pages=1,limit=20) } }
-                val thrillerJob=async { runCatching { tmdb.discoverMovieGenre(53,pages=1,limit=20) } }
+                val comedyJob=async { runCatching { tmdb.discoverMovieGenre(35,pages=1,limit=20,homeDigital=true) } }
+                val thrillerJob=async { runCatching { tmdb.discoverMovieGenre(53,pages=1,limit=20,homeDigital=true) } }
 
                 actionJob.await().onSuccess { if(current()) action.replaceWith(it) }
                 sciFiJob.await().onSuccess { if(current()) sciFi.replaceWith(it) }

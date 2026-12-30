@@ -86,6 +86,10 @@ internal fun MobileHomeRP133(state:AppState,remote:()->Unit) {
         mutableStateMapOf<String,List<MediaSummary>>()
     }
     val hidden=state.hiddenHomeRows
+    val today=java.time.LocalDate.now()
+    val confirmed=(state.movies+state.topRated+state.newMovies+state.action+state.sciFi+state.comedy+state.thrillers+
+        state.netflix+state.disney+state.prime+state.hbo+extra.values.flatten())
+        .filter {it.type=="movie"}.mapTo(hashSetOf()) {it.cloudId}
     fun filtered(items:List<MediaSummary>)=state.localRecommendations(items)
         .filter {it.id>0 && (filter.isEmpty() || it.type==filter)}
     val continueRows=if ("continue" in hidden) emptyList() else
@@ -98,7 +102,9 @@ internal fun MobileHomeRP133(state:AppState,remote:()->Unit) {
     }
     fun row(key:String,label:String,items:List<MediaSummary>) =
         MobileShelfRP263(key,label,if(key in hidden) emptyList()
-            else state.localRecommendations(items+extra[key].orEmpty()))
+            else state.localRecommendations(items+extra[key].orEmpty()).filter {
+                kids || com.miflix.native2.data.HomeReleasePolicyRP309.visible(it,confirmed,today)
+            })
     val rows=when {
         kids -> listOf(
             row("movies",tr("Películas","Movies"),state.kidsMovies),
@@ -132,7 +138,9 @@ internal fun MobileHomeRP133(state:AppState,remote:()->Unit) {
             MobileShelfRP263("live_favorites",tr("Mis canales favoritos","Favorite live channels"),emptyList()),
         )
     }
-    val featured=if(kids) state.kidsMovies+state.kidsSeries else state.trending+state.movies
+    val featured=if(kids) state.kidsMovies+state.kidsSeries else (state.trending+state.movies).filter {
+        com.miflix.native2.data.HomeReleasePolicyRP309.visible(it,confirmed,today) && (it.type!="movie" || it.cloudId in confirmed)
+    }
     val feed=MobileHomeCatalogRP263.select(rows,filtered(featured),reserved,state.homeRowOrder,hidden,filter,more)
     val heroes=MobileFeaturedFormatRP291.pick(feed.hero,filtered(featured),reserved)
     val shownRP291=remember(owner,filter) {mutableStateOf<MediaSummary?>(null)}
