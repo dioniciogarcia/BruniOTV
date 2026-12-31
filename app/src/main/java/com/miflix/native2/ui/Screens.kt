@@ -2316,7 +2316,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
     MomentPlaybackBoundary(player,request,onEnd={
         cancelAutoplay=true;momentUnavailable=false;momentNotice=true;controlsVisible=true
     },onUnavailable={cancelAutoplay=true;momentUnavailable=true;momentNotice=true;controlsVisible=true})
-    HeadphoneAudioRouting(player) { playbackError=null }
+    HeadphoneAudioRouting(player,autoRecovery=!request.live && state.watchParty==null && !mini) { playbackError=null }
     HeadphoneGainEffectRP322(player)
     LaunchedEffect(player) {
         var publishedAt=0L;var lastStatus:Pair<Boolean,Boolean>?=null
