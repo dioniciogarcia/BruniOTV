@@ -28,6 +28,9 @@ internal object StreamOrdering {
         stream.audioLanguages.joinToString(" "), "${stream.name}\n${stream.title}\n${stream.filename}")
     fun hasEnglishAudio(stream: StreamChoice): Boolean = StreamLanguagePriority.hasEnglishAudio(
         stream.audioLanguages.joinToString(" "),"${stream.name}\n${stream.title}\n${stream.filename}")
+    /** A release with no declared audio is not the same as a known foreign-language release. */
+    fun unknownAudioRP320(stream:StreamChoice):Boolean = languageRank(stream)==2 &&
+        stream.audioLanguages.all {it.trim().lowercase(Locale.ROOT) in setOf("","und","mul","unknown","multi","zxx")}
     fun nativeRP77(stream:StreamChoice)=NativeVodPolicyRP77.nativeEntry(stream.nativeSource!=null,stream.url,stream.sourceUrl)
     fun nativeAllowedRP77(stream:StreamChoice,preferredAudio:String,spanishOnly:Boolean)=!nativeRP77(stream) || NativeVodPolicyRP77.accepts(
         preferredAudio,spanishOnly,stream.audioLanguages.joinToString(" "),"${stream.name}\n${stream.title}\n${stream.filename}")
@@ -58,7 +61,7 @@ internal object StreamOrdering {
         return (spanish+english+unknown).distinctBy {it.url}
     }
     private data class Ranked(
-        val stream: StreamChoice, val language: Int, val region: Int, val device: Int, val provider: Int,
+        val stream: StreamChoice, val language: Int, val languageTier:Int, val region: Int, val device: Int, val provider: Int,
         val overBudget: Boolean, val excessRate: Long, val quality: Int, val size: Long
     )
 
@@ -92,15 +95,18 @@ internal object StreamOrdering {
                 val bytes = bytes(row)
                 val rate = if (bandwidthBps > 0) AdaptiveSourcePolicy.rate(bytes, durationSeconds, quality) else 0L
                 val over = bandwidthBps > 0 && !AdaptiveSourcePolicy.fits(rate, bandwidthBps)
-                Ranked(row, language, region, devicePenalty(row), provider, over, if (over) rate else 0L, quality,
+                // On regular TVs, an untagged video may contain English. Try a compatible
+                // UHD file before a confirmed HD file; keep explicitly foreign releases below both.
+                val tier=if(preferHighestQuality && english && unknownAudioRP320(row)) 0 else language
+                Ranked(row, language, tier, region, devicePenalty(row), provider, over, if (over) rate else 0L, quality,
                     NativeVodPolicyRP77.sizeKey(bytes, nativeSizeAscending && nativeRP77(row)))
             }
-            .sortedWith(compareBy<Ranked> {if(nativePriority) NativePriorityRP295.providerRank(it.stream) else 0}.thenBy { it.language }.thenBy { it.region }.thenBy { it.device }
+            .sortedWith(compareBy<Ranked> {if(nativePriority) NativePriorityRP295.providerRank(it.stream) else 0}.thenBy { it.languageTier }.thenBy { it.region }.thenBy { it.device }
                 // For regular TV, provider order is a tie-breaker, not a resolution ceiling.
                 // The explicit Native-first preference and language/compatibility rules remain above it.
                 .thenBy { if(preferHighestQuality) 0 else it.provider }
                 .thenBy { it.overBudget }.thenBy { it.excessRate }.thenByDescending { it.quality }
-                .thenByDescending { it.size }.thenBy { if(preferHighestQuality) it.provider else 0 })
+                .thenBy { it.language }.thenByDescending { it.size }.thenBy { if(preferHighestQuality) it.provider else 0 })
             .map { it.stream }
             .distinctBy { it.addonName to it.url }
             .toList()

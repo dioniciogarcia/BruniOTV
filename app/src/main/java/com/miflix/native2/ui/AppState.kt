@@ -4924,7 +4924,7 @@ class AppState(context: Context) {
             // remains an alternative in the subtitle menu instead of being silently attached.
             if(!valid()) return@run
             val enriched = best
-            playerRequest = PlayerRequest(item, enriched, season, episode, requestedPosition,sourceMemoryKeyRP16=memoryKeyRP16,instantPlayTrace=trace)
+            playerRequest = PlayerRequest(item, enriched, season, episode, requestedPosition,sourceMemoryKeyRP16=memoryKeyRP16,instantPlayTrace=trace,autoQualityAudioProbeRP320=device.preferHighestQuality && selectedStream==null && automaticFallback)
             if((rememberedRP16!=null && rememberedRP16.url !in rejectedWarmRP92) || (preparedRP91!=null && retryRows.size==1 && lateLookup==null)) playerRequest?.let {rememberedStartRP16=RememberedStartRP16(it.playbackId,imdb,playbackOwner,playbackProfile,ticket.generation)}
             playbackLoading=playbackLoading?.copy(playbackId=playerRequest?.playbackId)
             screen = Screen.PLAYER
@@ -5841,7 +5841,8 @@ data class PlayerRequest(
     val sportsRecordingRP72: Boolean = false,
     val sportsFailedRP137: Set<String> = emptySet(),
     val sportsRefreshedRP137: Boolean = false,
-    val instantPlayTrace: InstantPlayTraceRP287? = null
+    val instantPlayTrace: InstantPlayTraceRP287? = null,
+    val autoQualityAudioProbeRP320:Boolean = false
 )
 
 data class SourceSelection(

@@ -75,6 +75,21 @@ class DevicePlaybackRP290Test {
         assertEquals(2160,StreamOrdering.quality(dv))
         assertEquals(hdr,StreamOrdering.best(listOf(dv,hdr),devicePenalty=device::penalty,preferHighestQuality=true))
     }
+    @Test fun regularTvTriesUntaggedUhdBeforeConfirmedEnglishHd() {
+        val device=DevicePlaybackRP290(2160,mapOf("video/hevc" to 2160,"video/dolby-vision" to 0),false,setOf(2),preferHighestQuality=true)
+        val hd=row("hd","1080p HEVC English Italian")
+        val uhd=row("uhd","4K HEVC Blu-ray")
+        val another=row("known","4K HEVC English")
+        val foreign=row("foreign","4K HEVC Italian").copy(audioLanguages=listOf("it"))
+        val dv=row("dv","4K HEVC DV P5")
+        val candidates=device.compatible(listOf(hd,foreign,dv,uhd))
+        assertTrue(StreamOrdering.unknownAudioRP320(uhd))
+        assertFalse(StreamOrdering.unknownAudioRP320(foreign))
+        assertEquals(uhd,StreamOrdering.best(candidates,"en",devicePenalty=device::penalty,preferHighestQuality=true))
+        assertEquals(another,StreamOrdering.best(candidates+another,"en",devicePenalty=device::penalty,preferHighestQuality=true))
+        assertEquals(hd,StreamOrdering.best(candidates,"en",devicePenalty=device::penalty,preferHighestQuality=false))
+        assertEquals(hd,StreamOrdering.best(candidates,"en",devicePenalty=device.copy(height=1080)::penalty,preferHighestQuality=true))
+    }
     @Test fun startupIsNotCountedAsRebuffering() {
         val trace=InstantPlayTraceRP287(100)
         trace.bufferState(200,true)

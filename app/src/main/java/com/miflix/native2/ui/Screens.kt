@@ -2760,11 +2760,12 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                             .setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,false).setOverrideForType(androidx.media3.common.TrackSelectionOverride(g.mediaTrackGroup,i)).build()}
                     }
                 }
-                // Reject a falsely labelled English release only when every supported
-                // audio track has an explicit language and none is English.
+                // Reject a falsely labelled English release, or an untagged automatic UHD candidate,
+                // only when every supported audio track explicitly identifies a different language.
                 if(!strictSpanishRP83 && !request.live && state.watchParty==null &&
                     com.miflix.native2.data.StreamLanguagePriority.prefersEnglish(savedSeriesTracks?.optString("audio")?.takeIf {it.isNotBlank()} ?: state.audioLanguage) &&
-                    com.miflix.native2.data.StreamOrdering.hasEnglishAudio(request.stream)) {
+                    (com.miflix.native2.data.StreamOrdering.hasEnglishAudio(request.stream) ||
+                        (request.autoQualityAudioProbeRP320 && com.miflix.native2.data.StreamOrdering.unknownAudioRP320(request.stream)))) {
                     val languages=value.groups.filter {it.type==C.TRACK_TYPE_AUDIO}.flatMap {group ->
                         (0 until group.length).filter {group.isTrackSupported(it)}.map {group.getTrackFormat(it).language.orEmpty().trim().lowercase(java.util.Locale.ROOT)}
                     }
