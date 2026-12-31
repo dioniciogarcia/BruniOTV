@@ -3952,8 +3952,8 @@ class AppState(context: Context) {
         catch(e: Exception) { if(selected?.cloudId == item.cloudId && currentSeason == season) error=e.message }
     }
 
-    fun configureReleaseAlertsRP164() {
-        com.miflix.native2.data.ReleaseAlertsRP164.configure(appContext,favoriteOwnerRP164(),activeProfile.name,favorites.toList(),tmdb.token,tmdb.language,!kidsMode && session!=null)
+    fun configureReleaseAlertsRP164(force:Boolean=false) {
+        com.miflix.native2.data.ReleaseAlertsRP164.configure(appContext,favoriteOwnerRP164(),activeProfile.name,favorites.toList(),tmdb.token,tmdb.language,!kidsMode && session!=null && !OfflineModeRP291.active(this),force)
     }
     internal val homePositionsRP165=mutableMapOf<String,HomePositionRP165>()
     var openCalendarWidgetRP164 by mutableStateOf(false)

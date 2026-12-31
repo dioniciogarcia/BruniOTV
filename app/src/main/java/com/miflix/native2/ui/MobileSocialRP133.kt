@@ -385,23 +385,53 @@ private fun EventRowRP278(lead:@Composable ()->Unit,title:String,detail:String,o
 
 @Composable
 internal fun MobileNotificationsRP133(state:AppState) {
+    val context=LocalContext.current
+    val owner=CalendarStoreRP120.owner(context,state.activeProfile.id)
+    val revision by CalendarStoreRP120.revision.collectAsState()
+    val sportNotices=remember(owner,revision) {CalendarStoreRP120.notices(context,owner)}
+    var permissionRefresh by remember {mutableIntStateOf(0)}
+    val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        permissionRefresh++;state.configureReleaseAlertsRP164(true)
+        state.launch {withContext(Dispatchers.IO) {CalendarStoreRP120.tick(context,owner)}}
+    }
+    val releaseAllowed=remember(state.appForeground,permissionRefresh) {NotificationAccessRP325.allowed(context,NotificationAccessRP325.RELEASES)}
+    val eventsAllowed=remember(state.appForeground,permissionRefresh) {NotificationAccessRP325.allowed(context,NotificationAccessRP325.EVENTS)}
+    val precise=remember(state.appForeground,permissionRefresh) {CalendarAlarmsRP120.precise(context)}
+    LaunchedEffect(owner,revision,state.appForeground) {
+        if(state.appForeground) CalendarStoreRP120.markRead(context,owner)
+    }
     LaunchedEffect(state.localExtrasScope(), state.appForeground) {
         if (state.appForeground) {
             state.restoreNotificationHistory()
             state.markNoticesRead()
+            state.configureReleaseAlertsRP164(true)
         }
     }
     var clearing by remember {mutableStateOf(false)}
     if(clearing) MobileSheetRP274(tr("Borrar historial","Clear history"),{clearing=false}) {
         MobileNoteRP276(tr("Se quitarán todas las notificaciones de esta lista.","Every notification in this list will be removed."),Modifier.padding(horizontal=20.dp))
-        MobileSheetRowRP274(tr("Borrar todo","Clear all"),"trash") {clearing=false;state.clearNotifications()}
+        MobileSheetRowRP274(tr("Borrar todo","Clear all"),"trash") {clearing=false;state.clearNotifications();CalendarStoreRP120.clearNotices(context,owner)}
     }
     Box(Modifier.fillMaxSize()) {
         MobileAmbientRP274(state.notifications.firstOrNull()?.item?.poster)
         LazyColumn(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).padding(horizontal=mobileGutterRP281()),contentPadding=PaddingValues(bottom=mobileBottomRP278())) {
             item("header") {Box(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {MobileHeaderRP278(state,tr("Notificaciones","Notifications"),{state.screen=Screen.HOME}) {
-                if(state.notifications.isNotEmpty()) MobileGlyphButtonRP274("trash",tr("Borrar historial","Clear history")) {clearing=true}
+                if(state.notifications.isNotEmpty() || sportNotices.isNotEmpty()) MobileGlyphButtonRP274("trash",tr("Borrar historial","Clear history")) {clearing=true}
             }}}
+            item("notification-access") {
+                MobileSheetRowRP274(if(releaseAllowed && eventsAllowed) tr("Ajustes de notificaciones","Notification settings") else tr("Activar notificaciones","Enable notifications"),"bell",
+                    if(releaseAllowed && eventsAllowed) tr("Activadas","Enabled") else tr("Permiso o canal bloqueado","Permission or channel blocked")) {
+                    val pref=context.getSharedPreferences("brunio_notification_permission_rp325",0)
+                    if(android.os.Build.VERSION.SDK_INT>=33 && !NotificationAccessRP325.permission(context) && !pref.getBoolean("asked",false)) {
+                        pref.edit().putBoolean("asked",true).apply()
+                        permission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    } else NotificationAccessRP325.settings(context)
+                }
+                if(android.os.Build.VERSION.SDK_INT>=31 && !precise) MobileSheetRowRP274(tr("Permitir alarmas exactas","Allow precise alarms"),"calendar",tr("Avisos de juegos a tiempo","Timely game reminders")) {
+                    runCatching {context.startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,android.net.Uri.parse("package:"+context.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))}
+                }
+                MobileLineRP277(Modifier.padding(horizontal=20.dp,vertical=8.dp))
+            }
             item("news") {MobileSheetRowRP274(tr("Novedades de BruniO","What's new in BruniO"),"star") {state.changelogOpen=true};MobileLineRP277(Modifier.padding(horizontal=20.dp,vertical=8.dp))}
             items(state.notifications,key={it.id}) {notice->Row(Modifier.fillMaxWidth().clickable(role=Role.Button) {state.launch {state.open(notice.item)}}.padding(horizontal=20.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                 AsyncImage(notice.item.poster,null,Modifier.width(54.dp).aspectRatio(2f/3f).clip(RoundedCornerShape(10.dp)).background(MobileLookRP274.glass),contentScale=ContentScale.Crop)
@@ -411,7 +441,8 @@ internal fun MobileNotificationsRP133(state:AppState) {
                     Text(notice.date,color=MobileLookRP274.soft,fontSize=13.sp)
                 }
             }}
-            if(state.notifications.isEmpty()) item("empty") {MobileNoteRP276(tr("Los estrenos de tus títulos aparecerán aquí.","Releases for your titles will appear here."),Modifier.padding(horizontal=20.dp))}
+            items(sportNotices,key={"sport:"+it.noticeKey}) {event->MobileSheetRowRP274(event.title,"calendar",event.league+" · "+java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(java.util.Date(event.starts))) {state.openCalendarWidgetRP164=true;state.screen=Screen.FRIENDS}}
+            if(state.notifications.isEmpty() && sportNotices.isEmpty()) item("empty") {MobileNoteRP276(tr("Los estrenos de tus títulos aparecerán aquí.","Releases for your titles will appear here."),Modifier.padding(horizontal=20.dp))}
         }
     }
 }

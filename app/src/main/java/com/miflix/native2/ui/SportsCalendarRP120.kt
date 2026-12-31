@@ -28,10 +28,11 @@ import java.time.*
 import java.time.format.DateTimeFormatter
 
 @Composable
-internal fun CalendarRuntimeRP120(owner:String,name:String,foreground:Boolean=true) {
+internal fun CalendarRuntimeRP120(owner:String,name:String,foreground:Boolean=true,enabled:Boolean=true) {
     val context=LocalContext.current.applicationContext
     val starting=tr("Comienza ahora","Starting now")
-    LaunchedEffect(owner,name,starting,foreground) {
+    LaunchedEffect(owner,name,starting,foreground,enabled) {
+        if(!enabled) {withContext(Dispatchers.IO) {CalendarStoreRP120.deactivateRP325(context)};return@LaunchedEffect}
         if(owner.isBlank()) return@LaunchedEffect
         withContext(Dispatchers.IO) {CalendarStoreRP120.activate(context,owner,name,starting)}
         if(!foreground) return@LaunchedEffect

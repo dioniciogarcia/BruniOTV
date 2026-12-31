@@ -25,6 +25,12 @@ internal object CalendarStoreRP120 {
         if(previous.isNotBlank() && previous!=owner) CalendarAlarmsRP120.schedule(c,previous)
         CalendarAlarmsRP120.schedule(c,owner)
     }
+    fun deactivateRP325(c:Context) {
+        val previous=active(c)
+        prefs(c).edit().remove("active").apply()
+        if(previous.isNotBlank()) CalendarAlarmsRP120.schedule(c,previous)
+        CalendarAlarmsRP120.cancelFallback(c)
+    }
     fun starting(c:Context,owner:String)=prefs(c).getString("starting:$owner","Starting now").orEmpty()
     fun name(c:Context,owner:String)=prefs(c).getString("name:$owner","").orEmpty()
     fun subscriptions(c:Context,owner:String)=prefs(c).getStringSet("subs:$owner",emptySet()).orEmpty().toSet()
@@ -128,11 +134,21 @@ internal object CalendarStoreRP120 {
     fun markRead(c:Context,owner:String) {prefs(c).edit().putStringSet("read:$owner",notices(c,owner).map {it.noticeKey}.toSet()).apply();changed()}
     @Synchronized fun tick(c:Context,owner:String) {
         if(active(c)!=owner) return
-        val sent=prefs(c).getStringSet("sent:$owner",emptySet()).orEmpty().toMutableSet();var dirty=false
-        for(event in events(c,owner)) if(CalendarPolicyRP120.due(event.starts,System.currentTimeMillis(),event.timed,event.cancelled,event.noticeKey in sent)) {
-            sent+=event.noticeKey;dirty=true;CalendarAlarmsRP120.notify(c,owner,event)
+        val p=prefs(c);val sent=p.getStringSet("sent:$owner",emptySet()).orEmpty().toMutableSet()
+        val delivered=p.getStringSet("delivered_rp325:$owner",emptySet()).orEmpty().toMutableSet()
+        val mobile=NotificationAccessRP325.mobile(c);val now=System.currentTimeMillis()
+        var dirty=false;var posted=false
+        for(event in events(c,owner)) {
+            val due=if(mobile) NotificationTimingRP325.due(event.starts,now,event.timed,event.cancelled,false,event.league=="BRUNIO")
+                else CalendarPolicyRP120.due(event.starts,now,event.timed,event.cancelled,event.noticeKey in sent)
+            if(!due || active(c)!=owner) continue
+            if(sent.add(event.noticeKey)) dirty=true
+            if(event.noticeKey !in delivered && CalendarAlarmsRP120.notify(c,owner,event)) {delivered+=event.noticeKey;posted=true}
         }
-        if(dirty) {prefs(c).edit().putStringSet("sent:$owner",sent.takeLastSetRP120(1000)).commit();changed()}
+        if(dirty || posted) {
+            p.edit().putStringSet("sent:$owner",sent.takeLastSetRP120(1000)).putStringSet("delivered_rp325:$owner",delivered.takeLastSetRP120(1000)).commit()
+            if(dirty) changed()
+        }
     }
     private fun Set<String>.takeLastSetRP120(size:Int)=toList().takeLast(size).toSet()
 }

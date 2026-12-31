@@ -23,26 +23,27 @@ internal object ReleaseAlertsRP164 {
  private const val WORK="brunio_release_alerts_rp164"
  private const val CHANNEL="brunio_my_list_releases_rp164"
  private fun prefs(c:Context)=c.getSharedPreferences("brunio_release_alerts_rp164",0)
- fun enabled(c:Context)=c.packageName=="com.brunio.mobile" || c.packageName=="com.brunio.mobile.fork"
- fun configure(c:Context,owner:String,name:String,ids:List<String>,token:String,language:String,isEnabled:Boolean) {
+ fun enabled(c:Context)=NotificationAccessRP325.mobile(c)
+ fun configure(c:Context,owner:String,name:String,ids:List<String>,token:String,language:String,isEnabled:Boolean,force:Boolean=false) {
   if(!enabled(c) || c is GuestContextRP150) return
   val p=prefs(c)
-  if(!isEnabled) {p.edit().remove("active").apply();WorkManager.getInstance(c).cancelUniqueWork(WORK);return}
+  if(!isEnabled) {p.edit().remove("active").apply();WorkManager.getInstance(c).cancelUniqueWork(WORK);WorkManager.getInstance(c).cancelUniqueWork("${WORK}_initial");return}
+  NotificationAccessRP325.createChannels(c)
   val old=p.getString("ids:$owner","");val rows=JSONArray(ids.filter(FavoriteSyncRP164::valid).distinct()).toString()
   val changed=old!=rows || p.getString("active","")!=owner
   p.edit().putString("active",owner).putString("ids:$owner",rows).putString("token:$owner",token).putString("language:$owner",language).putString("name:$owner",name).apply()
-  val constraints=Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresBatteryNotLow(true).build()
-  WorkManager.getInstance(c).enqueueUniquePeriodicWork(WORK,ExistingPeriodicWorkPolicy.KEEP,PeriodicWorkRequestBuilder<ReleaseWorkerRP164>(1,TimeUnit.HOURS).setConstraints(constraints).build())
-  if(changed && ids.isNotEmpty()) WorkManager.getInstance(c).enqueueUniqueWork("${WORK}_initial",ExistingWorkPolicy.REPLACE,OneTimeWorkRequestBuilder<ReleaseWorkerRP164>().setConstraints(constraints).build())
+  val constraints=Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+  WorkManager.getInstance(c).enqueueUniquePeriodicWork(WORK,ExistingPeriodicWorkPolicy.UPDATE,PeriodicWorkRequestBuilder<ReleaseWorkerRP164>(30,TimeUnit.MINUTES).setConstraints(constraints).build())
+  if((changed || force) && ids.isNotEmpty()) WorkManager.getInstance(c).enqueueUniqueWork("${WORK}_initial",ExistingWorkPolicy.KEEP,OneTimeWorkRequestBuilder<ReleaseWorkerRP164>().setConstraints(constraints).build())
  }
- fun allowed(c:Context)=Build.VERSION.SDK_INT<33 || ContextCompat.checkSelfPermission(c,Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED
+ fun allowed(c:Context)=NotificationAccessRP325.allowed(c,CHANNEL)
  @Synchronized fun notify(c:Context,owner:String,release:ReleaseNotice) {
   if(!enabled(c) || !allowed(c) || prefs(c).getString("active","")!=owner) return
   val delivered=prefs(c).getStringSet("delivered:$owner",emptySet()).orEmpty()
   if(release.id in delivered) return
   val manager=c.getSystemService(NotificationManager::class.java)
   if(Build.VERSION.SDK_INT>=26) manager.createNotificationChannel(NotificationChannel(CHANNEL,"BruniO · My List releases",NotificationManager.IMPORTANCE_DEFAULT))
-  if(!androidx.core.app.NotificationManagerCompat.from(c).areNotificationsEnabled()) return
+  if(!NotificationAccessRP325.allowed(c,CHANNEL)) return
   val intent=Intent(c,MainActivity::class.java).setAction(Intent.ACTION_VIEW).setData(android.net.Uri.parse("brunio://content/${release.item.type}/${release.item.id}"))
   val pi=PendingIntent.getActivity(c,(owner+release.id).hashCode(),intent,PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   val notification=NotificationCompat.Builder(c,CHANNEL).setSmallIcon(R.drawable.ic_release_rp164).setContentTitle(release.item.title).setContentText(release.message).setStyle(NotificationCompat.BigTextStyle().bigText(release.message)).setContentIntent(pi).setAutoCancel(true).build()
@@ -66,7 +67,7 @@ internal object ReleaseAlertsRP164 {
 
  suspend fun scan(c:Context)=lock.withLock {
   val p=prefs(c);val owner=p.getString("active","") ?: return@withLock
-  val local=LocalStore(c);val current="${local.loadSession()?.userId ?: "local"}:${local.profileId()}"
+  val local=LocalStore(c);val current="${local.loadSession()?.userId ?: "local"}:${local.profileId() ?: "default"}"
   if(owner!=current) return@withLock
   val token=p.getString("token:$owner","").orEmpty().ifBlank {BuildConfig.MIFLIX_TMDB_TOKEN};if(token.isBlank()) return@withLock
   val a=JSONArray(p.getString("ids:$owner","[]"));val ids=(0 until a.length()).map {a.optString(it)}
@@ -77,6 +78,19 @@ internal object ReleaseAlertsRP164 {
   val generation = clearGeneration(noticesPrefs, noticesKey)
   val known=runCatching {JSONObject(noticesPrefs.getString(knownKey,"{}"))}.getOrDefault(JSONObject())
   val old=runCatching {JSONArray(noticesPrefs.getString(noticesKey,"[]"))}.getOrDefault(JSONArray());val rows=objectsRP164(old).toMutableList()
+  // Replay only recent, actually detected events missed while system permission was blocked.
+  val today=java.time.LocalDate.now()
+  if(allowed(c)) rows.take(100).forEach {row->
+   if(p.getString("active","")!=owner || row.optString("cloud") !in ids) return@forEach
+   val date=runCatching {java.time.LocalDate.parse(row.optString("date"))}.getOrNull() ?: return@forEach
+   if(date.isBefore(today.minusDays(2)) || date.isAfter(today)) return@forEach
+   val parts=row.optString("cloud").split(':')
+   val type=parts.getOrNull(1)?.takeIf {it in setOf("movie","series")} ?: return@forEach
+   val id=parts.getOrNull(2)?.toIntOrNull() ?: return@forEach
+   val noticeId=row.optString("id").takeIf {it.isNotBlank()} ?: return@forEach
+   val item=com.miflix.native2.model.MediaSummary(id,type,row.optString("title"),row.optString("overview"),null,row.optString("poster").takeIf {it.isNotBlank()},0.0,"")
+   notify(c,owner,ReleaseNotice(noticeId,item,row.optString("message"),date.toString()))
+  }
   for(id in batch) {
    if(p.getString("active","")!=owner) return@withLock
    try {
@@ -95,5 +109,5 @@ internal object ReleaseAlertsRP164 {
  const val PLAYBACK_PREFS="miflix_playback"
 }
 class ReleaseWorkerRP164(c:Context,p:WorkerParameters):CoroutineWorker(c,p) {
- override suspend fun doWork():Result {return try {withTimeout(8*60_000L) {ReleaseAlertsRP164.scan(applicationContext)};Result.success()} catch(e:CancellationException) {throw e} catch(_:Exception) {Result.retry()}}
+ override suspend fun doWork():Result {return try {withTimeout(8*60_000L) {ReleaseAlertsRP164.scan(applicationContext)};Result.success()} catch(_:TimeoutCancellationException) {Result.retry()} catch(e:CancellationException) {throw e} catch(_:Exception) {Result.retry()}}
 }

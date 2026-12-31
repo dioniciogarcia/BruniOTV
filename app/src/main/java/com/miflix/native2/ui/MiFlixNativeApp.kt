@@ -119,6 +119,24 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
         LaunchedEffect(state.session?.userId,state.activeProfile.id,state.appForeground,calendarSubscriptionsRP134) {
             if(state.appForeground) try {state.syncCalendarSubscriptionsRP134()} catch(e:kotlinx.coroutines.CancellationException) {throw e} catch(_:Exception) { }
         }
+        val notificationPermissionRP325=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {
+            state.configureReleaseAlertsRP164(true)
+        }
+        LaunchedEffect(state.session?.userId,state.activeProfile.id,state.appForeground,state.kidsMode,OfflineModeRP291.downloadsOnly,state.favorites.toList()) {
+            if(mobileRP133 && !guestRP150) state.configureReleaseAlertsRP164(state.appForeground)
+        }
+        LaunchedEffect(state.appForeground,state.screen,state.session?.userId,state.kidsMode,OfflineModeRP291.downloadsOnly,state.favorites.isNotEmpty(),calendarSubscriptionsRP134.isNotEmpty()) {
+            if(mobileRP133 && !guestRP150 && state.appForeground && state.screen==Screen.HOME && state.session!=null && !state.kidsMode && !OfflineModeRP291.downloadsOnly &&
+                (state.favorites.isNotEmpty() || calendarSubscriptionsRP134.isNotEmpty()) && android.os.Build.VERSION.SDK_INT>=33 &&
+                !com.miflix.native2.data.NotificationAccessRP325.permission(context)) {
+                val pref=context.getSharedPreferences("brunio_notification_permission_rp325",0)
+                if(!pref.getBoolean("asked",false)) {
+                    delay(1200)
+                    pref.edit().putBoolean("asked",true).apply()
+                    notificationPermissionRP325.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                }
+            }
+        }
         // RP204: event-driven only — NO timer, NO background polling.
         // One read at app start / account or profile switch; no foreground polling.
         // A local edit sends one debounced update (multiple quick reorders
@@ -168,7 +186,7 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
                 }
             }
         }
-        CalendarRuntimeRP120("${state.session?.userId ?: "local"}:${state.activeProfile.id}",state.activeProfile.name,state.appForeground)
+        if(!guestRP150) CalendarRuntimeRP120("${state.session?.userId ?: "local"}:${state.activeProfile.id}",state.activeProfile.name,state.appForeground,!OfflineModeRP291.downloadsOnly && !state.kidsMode)
         LaunchedEffect(bootstrapped, initialPartyCode,state.easyModeRP79) {
             if (bootstrapped && !state.easyModeRP79 && !initialPartyCode.isNullOrBlank() && consumedPartyRP150!=initialPartyCode) {
                 consumedPartyRP150=initialPartyCode
@@ -331,8 +349,8 @@ private fun MiFlixNativeAppImplRP150(initialPartyCode: String? = null,initialCon
                 navigationState.removeState("${state.session?.userId}:${state.activeProfile.id}:ASSISTANT:$assistantSequenceRP156");assistantSequenceRP156++;state.assistantQueryRP156=request;showAssistantRP150=true
             }
         }
-        LaunchedEffect(bootstrapped, state.session?.userId, state.activeProfile.id, state.favorites.toList(),state.easyModeRP79) {
-            if(bootstrapped && !state.easyModeRP79) while(true) {
+        LaunchedEffect(bootstrapped, state.session?.userId, state.activeProfile.id, state.favorites.toList(),state.easyModeRP79,state.appForeground,OfflineModeRP291.downloadsOnly) {
+            if(bootstrapped && !guestRP150 && !state.easyModeRP79 && state.appForeground && !OfflineModeRP291.downloadsOnly) while(true) {
                 runCatching { state.checkNotifications() }
                 delay(30*60*1000L)
             }
