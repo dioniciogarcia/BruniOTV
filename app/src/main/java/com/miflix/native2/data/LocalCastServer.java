@@ -14,6 +14,14 @@ public final class LocalCastServer implements AutoCloseable {
     public interface RemoteCommands {void remote(String action,String value);}
     private volatile RemoteCommands remoteCommands;
     private volatile Runnable onConnected;
+    private volatile Runnable onPairRequested;
+    private long lastPromptNanos;
+    private DatagramSocket discovery;
+    public void setOnPairRequested(Runnable callback){onPairRequested=callback;}
+    private synchronized void pairPrompt(){
+        long now=System.nanoTime();Runnable callback=onPairRequested;
+        if(callback!=null && (lastPromptNanos==0 || now-lastPromptNanos>=TimeUnit.SECONDS.toNanos(30))){lastPromptNanos=now;callback.run();}
+    }
     public void setOnConnected(Runnable callback){onConnected=callback;}
     public void setRemoteCommands(RemoteCommands commands){remoteCommands=commands;}
     private final Inet4Address address;
@@ -21,22 +29,40 @@ public final class LocalCastServer implements AutoCloseable {
     private final ServerSocket server;
     private final byte[] page;
     private final Commands commands;
-    private final String code;
     private final LocalCastAccess access;
     private final ThreadPoolExecutor workers=new ThreadPoolExecutor(2,2,0L,TimeUnit.SECONDS,new ArrayBlockingQueue<>(8));
     private volatile boolean closed;
     private volatile String statusJson="{\"active\":false}";
     public void setStatusJson(String json){statusJson=json;}
     public String getStatusJson(){return statusJson;}
-    public LocalCastServer(Inet4Address address,int prefix,byte[] page,Commands commands) throws IOException {
+    public LocalCastServer(Inet4Address address,int prefix,byte[] page,Commands commands) throws IOException {this(address,prefix,page,commands,true);}
+    public LocalCastServer(Inet4Address address,int prefix,byte[] page,Commands commands,boolean pairingOpen) throws IOException {
         if(!isPrivate(address.getAddress()) || prefix<8 || prefix>30) throw new IOException("Private LAN IPv4 required");
         this.address=address;this.prefix=prefix;this.page=page;this.commands=commands;
-        code=String.format(Locale.US,"%06d",new SecureRandom().nextInt(1000000));
-        access=new LocalCastAccess(code,System::currentTimeMillis);
+        access=new LocalCastAccess(newCode(),System::currentTimeMillis,pairingOpen);
         server=new ServerSocket();server.setReuseAddress(true);server.bind(new InetSocketAddress(address,8765),8);
         Thread thread=new Thread(this::accept,"brunio-local-cast");thread.setDaemon(true);thread.start();
+        startDiscovery();
     }
-    public String getCode(){return code;}
+    private static String newCode(){return String.format(Locale.US,"%06d",new SecureRandom().nextInt(1000000));}
+    public void openPairing(){access.openPairing(newCode());}
+    public void closePairing(){access.closePairing();}
+    public String getCode(){return access.getCode();}
+    private void startDiscovery(){
+        try {
+            DatagramSocket socket=new DatagramSocket(null);discovery=socket;
+            socket.setReuseAddress(true);socket.setBroadcast(true);socket.bind(new InetSocketAddress(8765));
+            Thread worker=new Thread(()->{while(!closed){try{
+                DatagramPacket packet=new DatagramPacket(new byte[128],128);socket.receive(packet);
+                if(!sameSubnet(address.getAddress(),packet.getAddress().getAddress(),prefix))continue;
+                String query=new String(packet.getData(),packet.getOffset(),packet.getLength(),StandardCharsets.US_ASCII);
+                String answer=LocalCastDiscoveryRP323.reply(query);
+                if(answer==null)continue;
+                byte[] bytes=answer.getBytes(StandardCharsets.US_ASCII);
+                socket.send(new DatagramPacket(bytes,bytes.length,packet.getAddress(),packet.getPort()));
+            }catch(IOException e){break;}}},"brunio-cast-discovery");worker.setDaemon(true);worker.start();
+        }catch(IOException | SecurityException e){if(discovery!=null)discovery.close();discovery=null;}
+    }
     public String getCatalogUrl(){return getUrl()+"/catalog/"+access.getLinkTicket();}
     public String getUrl(){return "http://"+address.getHostAddress()+":"+server.getLocalPort();}
     public long getPairUntil(){return access.pairUntil;}
@@ -60,7 +86,7 @@ public final class LocalCastServer implements AutoCloseable {
             if(!access.validLink(request[1].substring(9))){reply(s,403,"{\"error\":\"Link expired. Open Connect phone / PC on the TV for a new link.\"}",origin);return;}
             // The page contains a pairing capability: only a same-origin top-level navigation may read it.
             if(!origin.isEmpty() && !origin.equals(getUrl())){reply(s,403,"{}",origin);return;}
-            String html=new String(page,StandardCharsets.UTF_8).replace("__BRUNIO_ENDPOINT__",getUrl()).replace("__BRUNIO_LINK_TICKET__",access.getLinkTicket());
+            String html=new String(page,StandardCharsets.UTF_8).replace("__BRUNIO_ENDPOINT__",getUrl()).replace("__BRUNIO_LINK_TICKET__",request[1].substring(9));
             write(s,200,"text/html; charset=utf-8",html.getBytes(StandardCharsets.UTF_8),"");return;
         }
         if(request[0].equals("GET") && request[1].equals("/")){write(s,200,"text/html; charset=utf-8","<p>Open Connect phone / PC on your TV and use its complete link or QR.</p>".getBytes(StandardCharsets.UTF_8),"");return;}
@@ -69,6 +95,8 @@ public final class LocalCastServer implements AutoCloseable {
         byte[] bytes=new byte[length];int read=0;while(read<length){int n=in.read(bytes,read,length-read);if(n<0)throw new EOFException();read+=n;}
         // URL encoded fields keep the protocol independently testable without Android JSON.
         Map<String,String> form=new HashMap<>();for(String field:new String(bytes,StandardCharsets.UTF_8).split("&")){String[] pair=field.split("=",2);if(pair.length==2)form.put(URLDecoder.decode(pair[0],"UTF-8"),URLDecoder.decode(pair[1],"UTF-8"));}
+        // Native LAN discovery/pair prompt never reveals a code, token or playback metadata.
+        if(request[1].equals("/pair-request") && origin.isEmpty() && "app".equals(value(form,"client",""))){pairPrompt();reply(s,202,"{\"ok\":true}",origin);return;}
         if(request[1].equals("/connect")){
             String token=form.containsKey("ticket")?access.connectLink(value(form,"ticket",""),origin,s.getInetAddress().getHostAddress()):"app".equals(value(form,"client",""))?access.connectNative(value(form,"code",""),origin,s.getInetAddress().getHostAddress()):access.connect(value(form,"code",""),origin,s.getInetAddress().getHostAddress());
             if(token!=null && onConnected!=null)onConnected.run();
@@ -99,5 +127,5 @@ public final class LocalCastServer implements AutoCloseable {
         String header="HTTP/1.1 "+status+" Response\r\nContent-Type: "+type+"\r\nContent-Length: "+body.length+"\r\nConnection: close\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nX-Content-Type-Options: nosniff\r\n"+cors+"Access-Control-Allow-Methods: POST, OPTIONS\r\nAccess-Control-Allow-Headers: Authorization, Content-Type\r\nAccess-Control-Allow-Private-Network: true\r\n\r\n";
         OutputStream out=s.getOutputStream();out.write(header.getBytes(StandardCharsets.UTF_8));out.write(body);out.flush();
     }
-    @Override public void close(){closed=true;try{server.close();}catch(IOException ignored){}workers.shutdownNow();access.clear();}
+    @Override public void close(){closed=true;try{server.close();}catch(IOException ignored){}if(discovery!=null)discovery.close();workers.shutdownNow();access.clear();}
 }

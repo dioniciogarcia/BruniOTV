@@ -129,6 +129,10 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
                             catch(e:CancellationException) {throw e} catch(_:Exception) {}
                         }
                         launch {
+                            try {discoverBrunioBroadcastRP323(context) {if(it.id !in nativeTargets) {nativeTargets[it.id]=it;publish()}}}
+                            catch(e:CancellationException) {throw e} catch(_:Exception) {}
+                        }
+                        launch {
                             try {discover267(context) {if(it.kind=="DLNA") {lan[it.id]=it;publish()}}}
                             catch(e:CancellationException) {throw e} catch(_:Exception) {}
                         }
@@ -140,11 +144,27 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
         }
     }
     override fun stopScan() {scanJob?.cancel();scanJob=null;if(ui.value.link==CastLinkRP291.SCANNING) publish(CastLinkRP291.IDLE,null,"")}
+    override fun connectIp(ip:String) {
+        if(!allowed() || connectJob?.isActive==true || inFlight!=null) return
+        val host=runCatching {java.net.URI(com.miflix.native2.data.RemotePolicyRP167.endpoint(ip)).host}.getOrNull()
+        if(host.isNullOrBlank()) {message(tr("Introduce la IP privada de la TV (por ejemplo 192.168.1.20).","Enter the TV private IP (for example 192.168.1.20)."));return}
+        val target=BrunioTargetRP303("BruniO TV · $host",host)
+        nativeTargets[target.id]=target;connect(CastDeviceRP291(target.id,target.name,CastKindRP291.BRUNIO))
+    }
     override fun connect(device:CastDeviceRP291) {
         if(!allowed() || connectJob?.isActive==true || inFlight!=null || ready?.id==device.id) return
         if(device.kind==CastKindRP291.BRUNIO) {
-            if(nativeTargets[device.id]==null) {message(tr("Busca el dispositivo de nuevo.","Scan for the device again."));return}
-            pendingNative=device;publish(CastLinkRP291.CONNECTING,device,tr("Introduce el código de la TV.","Enter the TV code."));return
+            val target=nativeTargets[device.id] ?: run {message(tr("Busca el dispositivo de nuevo.","Scan for the device again."));return}
+            pendingNative=device;publish(CastLinkRP291.CONNECTING,device,tr("Solicitando el código a la TV…","Requesting the TV code…"))
+            scope.launch {
+                try {
+                    target.requestPairingRP323()
+                    if(pendingNative?.id==device.id) message(tr("Introduce el código que aparece en la TV.","Enter the code shown on the TV."))
+                } catch(e:CancellationException) {throw e} catch(_:Exception) {
+                    if(pendingNative?.id==device.id) message(tr("Abre Conectar teléfono / PC en la TV para obtener el código.","Open Connect phone / PC on the TV to get its code."))
+                }
+            }
+            return
         }
         pendingNative=null
         val route=routes[device.id.removePrefix("google:")]

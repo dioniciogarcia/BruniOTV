@@ -63,6 +63,7 @@ internal interface CastActionsRP291 {
     fun scan()
     fun stopScan()
     fun connect(device:CastDeviceRP291)
+    fun connectIp(ip:String) {}
     fun pair(code:String) {}
     fun disconnect()
     fun playPause()
@@ -183,6 +184,8 @@ internal fun MobileCastSheetRP291(ui:CastUiRP291?,actions:CastActionsRP291?,load
             return@MobileSheetRP274
         }
         val device=ui.device
+        var manualIp by remember {mutableStateOf(false)}
+        var ipText by remember {mutableStateOf("")}
         val wifi=if(mobileTabletRP280()) tr("Comprueba que la TV esté encendida y en la misma red Wi-Fi que tu tableta.","Check that the TV is on and on the same Wi-Fi as your tablet.") else tr("Comprueba que la TV esté encendida y en la misma red Wi-Fi que tu celular.","Check that the TV is on and on the same Wi-Fi as your phone.")
         when(ui.link) {
             CastLinkRP291.SCANNING->CastNoticeRP291("cast",CastFormatRP291.status(ui),ui.message.ifBlank {tr("En tu red Wi-Fi","On your Wi-Fi")},beat=true)
@@ -210,13 +213,25 @@ internal fun MobileCastSheetRP291(ui:CastUiRP291?,actions:CastActionsRP291?,load
                 MobilePillRP274(tr("Conectar","Connect"),enabled=code.length==6) {actions.pair(code);code=""}
             }
         }
-        if(current==null && ui.devices.none {it.kind==CastKindRP291.BRUNIO}) MobileNoteRP276(tr("Para controlar BruniO TV, abre Conectar teléfono / PC en la TV (también disponible en Más durante la reproducción).","To control BruniO TV, open Connect phone / PC on the TV (also available in More during playback)."),Modifier.padding(horizontal=20.dp))
+        if(current==null && ui.devices.none {it.kind==CastKindRP291.BRUNIO}) MobileNoteRP276(tr("Abre BruniO TV. Si no aparece en la red, usa Conectar por IP con la dirección mostrada en la TV.","Open BruniO TV. If it does not appear on the network, use Connect by IP with the address shown on the TV."),Modifier.padding(horizontal=20.dp))
         val others=CastFormatRP291.ordered(ui.devices).filter {it.id!=current?.id}
         if(others.isNotEmpty()) {
             if(current!=null) {MobileDividerRP278();Text(tr("Otros dispositivos","Other devices"),color=MobileLookRP274.soft,fontSize=13.sp,modifier=Modifier.padding(horizontal=20.dp,vertical=4.dp))}
             others.forEach {other->
                 val ready=other.available && ui.link!=CastLinkRP291.CONNECTING && ui.link!=CastLinkRP291.UNAVAILABLE
                 CastDeviceRowRP291(other,if(other.available) CastFormatRP291.kind(other.kind) else tr("No disponible","Unavailable")+"  ·  "+CastFormatRP291.kind(other.kind),enabled=ready) {actions.connect(other)}
+            }
+        }
+        if(ui.link!=CastLinkRP291.CONNECTING && ui.link!=CastLinkRP291.UNAVAILABLE) {
+            MobileSheetRowRP274(tr("Conectar BruniO TV por IP","Connect BruniO TV by IP"),"link") {manualIp=!manualIp}
+            if(manualIp) Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                MobileNoteRP276(tr("En la TV: Más → Conectar teléfono / PC. Escribe la IP que aparece allí.","On the TV: More → Connect phone / PC. Enter the IP shown there."))
+                androidx.compose.foundation.text.BasicTextField(value=ipText,onValueChange={ipText=it.filter {c->c in '0'..'9' || c=='.'}.take(15)},singleLine=true,
+                    keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.Uri),
+                    textStyle=androidx.compose.ui.text.TextStyle(color=Color.White,fontSize=19.sp),cursorBrush=androidx.compose.ui.graphics.SolidColor(Color.White),
+                    decorationBox={inner->Box {if(ipText.isBlank()) Text("192.168.1.20",color=MobileLookRP274.soft,fontSize=19.sp);inner()}},
+                    modifier=Modifier.fillMaxWidth().background(Color.White.copy(alpha=.08f),RoundedCornerShape(12.dp)).padding(14.dp))
+                MobilePillRP274(tr("Conectar","Connect"),enabled=ipText.isNotBlank()) {actions.connectIp(ipText.trim())}
             }
         }
         if(ui.link!=CastLinkRP291.SCANNING && ui.link!=CastLinkRP291.CONNECTING) MobileSheetRowRP274(tr("Buscar de nuevo","Scan again"),"refresh") {actions.scan()}

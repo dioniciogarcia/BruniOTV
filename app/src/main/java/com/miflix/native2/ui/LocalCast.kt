@@ -27,7 +27,7 @@ import java.net.Inet4Address
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 
-/** Receiver exists only after explicitly opening pairing, while BruniO is foregrounded. */
+/** Advertise on the foreground LAN; authentication opens only while the TV displays a pairing code. */
 @Composable
 internal fun LocalCastHost(state: AppState) {
     val dismissRemoteRP167=LocalAssistantDismissNavigationRP160.current
@@ -35,7 +35,8 @@ internal fun LocalCastHost(state: AppState) {
     val context=LocalContext.current.applicationContext
     val manager=remember {context.getSystemService(ConnectivityManager::class.java)}
     val main=remember {Handler(Looper.getMainLooper())}
-    var enabled by remember {mutableStateOf(false)}
+    var enabled by remember {mutableStateOf(true)}
+    var pairingRevision by remember {mutableIntStateOf(0)}
     var revision by remember {mutableIntStateOf(0)}
     var receiver by remember {mutableStateOf<LocalCastServer?>(null)}
     var message by remember {mutableStateOf("")}
@@ -49,6 +50,7 @@ internal fun LocalCastHost(state: AppState) {
     var lastNetwork by remember {mutableStateOf(lanSignature())}
     fun networkChanged() {main.post {val signature=lanSignature();if(lastNetwork!=signature) {lastNetwork=signature;networkRevision++}}}
     LaunchedEffect(state.localCastPairing) {if(state.localCastPairing) enabled=true}
+    LaunchedEffect(state.kidsMode,state.watchParty!=null) {if(state.kidsMode || state.watchParty!=null) state.localCastPairing=false}
     DisposableEffect(enabled,state.appForeground) {
         val callback=object: ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {networkChanged()}
@@ -59,11 +61,11 @@ internal fun LocalCastHost(state: AppState) {
         if(enabled && state.appForeground) runCatching {manager.registerNetworkCallback(NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build(),callback)}
         onDispose {runCatching {manager.unregisterNetworkCallback(callback)}}
     }
-    DisposableEffect(enabled,state.appForeground,state.activeProfile.id,state.session?.userId,revision,networkRevision,state.kidsMode) {
+    DisposableEffect(enabled,state.appForeground,state.activeProfile.id,state.session?.userId,revision,networkRevision,state.kidsMode,state.watchParty!=null) {
         var server: LocalCastServer?=null
         val owner=state.activeProfile.id
         val account=state.session?.userId
-        if(enabled && state.appForeground && !state.kidsMode) {
+        if(enabled && state.appForeground && !state.kidsMode && state.watchParty==null) {
             try {
                 val endpoint=manager.allNetworks.sortedBy {it!=manager.activeNetwork}.mapNotNull {network ->
                     val caps=manager.getNetworkCapabilities(network)
@@ -73,7 +75,7 @@ internal fun LocalCastHost(state: AppState) {
                 if(endpoint==null) message=tr("Conecta la TV por Wi-Fi o Ethernet a tu red de casa.","Connect the TV to your home network over Wi-Fi or Ethernet.")
                 else {
                     val page=context.assets.open("brunio-local-cast.html").use {it.readBytes()}
-                    server=LocalCastServer(endpoint.address as Inet4Address,endpoint.prefixLength,page) {cloud,action,season,episode ->
+                    server=LocalCastServer(endpoint.address as Inet4Address,endpoint.prefixLength,page,{cloud,action,season,episode ->
                         main.post {
                             if(state.appForeground && state.activeProfile.id==owner && state.session?.userId==account && !state.kidsMode && state.watchParty==null && command?.isActive!=true) {
                                 command=state.launch {state.socialAction {
@@ -89,7 +91,12 @@ internal fun LocalCastHost(state: AppState) {
                                 } }
                             }
                         }
-                    }
+                    },false)
+                    server.setOnPairRequested {main.post {
+                        if(receiver===server && state.appForeground && state.activeProfile.id==owner && state.session?.userId==account && !state.kidsMode && state.watchParty==null) {
+                            if(state.localCastPairing && (receiver?.pairUntil ?: 0L)<=System.currentTimeMillis()) {receiver?.openPairing();pairingRevision++} else state.localCastPairing=true
+                        }
+                    }}
                     server.setOnConnected {main.post {if(state.appForeground && state.activeProfile.id==owner && state.session?.userId==account)state.localCastPairing=false}}
                     server.setRemoteCommands {action,value -> main.post {
                         if(state.appForeground && state.activeProfile.id==owner && state.session?.userId==account && !state.kidsMode && state.watchParty==null) {
@@ -125,7 +132,13 @@ internal fun LocalCastHost(state: AppState) {
         receiver=server;state.localCastReceiverActiveRP303=server!=null
         onDispose {server?.close();receiver=null;state.localCastReceiverActiveRP303=false;command?.cancel()}
     }
-    // Advertise only while the owner explicitly opened the authenticated LAN receiver.
+    // Keep discovery independent from authorization. A phone asks the TV to display a code.
+    DisposableEffect(receiver,state.localCastPairing) {
+        val local=receiver
+        if(local!=null && state.localCastPairing) {local.openPairing();pairingRevision++}
+        onDispose {local?.closePairing()}
+    }
+    // Advertise the app on the same network, even when no pairing dialog is open.
     DisposableEffect(receiver) {
         val local=receiver
         val nsd=context.getSystemService(android.net.nsd.NsdManager::class.java)
@@ -151,8 +164,8 @@ internal fun LocalCastHost(state: AppState) {
         }
     }
     if(state.localCastPairing) {
-        var now by remember {mutableLongStateOf(System.currentTimeMillis())}
-        LaunchedEffect(Unit) {while(true) {delay(1000);now=System.currentTimeMillis()} }
+        var now by remember(pairingRevision) {mutableLongStateOf(System.currentTimeMillis())}
+        LaunchedEffect(pairingRevision) {while(true) {delay(1000);now=System.currentTimeMillis()} }
         BoxRP307(tr("Conectar teléfono / PC","Connect phone / PC"),{state.localCastPairing=false},old={body->Dialog(onDismissRequest={state.localCastPairing=false}) {Column(Modifier.widthIn(max=620.dp).heightIn(max=510.dp).background(Panel,RoundedCornerShape(24.dp)).padding(24.dp).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {body()}}},scroll=true,center=true) {
         val first=remember {FocusRequester()}
         LaunchedEffect(Unit) {withFrameNanos {};runCatching {first.requestFocus()} }
@@ -161,9 +174,9 @@ internal fun LocalCastHost(state: AppState) {
                 receiver?.let {server ->
                     Text(tr("Control remoto móvil","Mobile remote control"),color=Color.White,fontSize=19.sp)
                     Text("IP: "+server.url.removePrefix("http://").substringBefore(":"),color=Color.White,fontSize=18.sp)
-                    Text(tr("Código: ","Code: ")+server.code,color=Accent,fontSize=28.sp,fontWeight=tvHeadRP287)
-                    val expired=now>server.pairUntil
+                    val expired=now>=server.pairUntil
                     if(!expired) {
+                        Text(tr("Código: ","Code: ")+server.code,color=Accent,fontSize=28.sp,fontWeight=tvHeadRP287)
                         QrCode(server.catalogUrl,190.dp)
                         Text(server.catalogUrl,color=Color.White,fontSize=12.sp)
                         Text(tr("Enlace válido: ","Link valid: ")+((server.pairUntil-now)/1000).coerceAtLeast(0)+"s",color=Accent,fontSize=16.sp)
@@ -172,7 +185,7 @@ internal fun LocalCastHost(state: AppState) {
                 }
                 if(message.isNotBlank()) Text(message,color=Color.White)
                 Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    FocusButton(tr("Nuevo enlace","New link"),modifier=Modifier.focusRequester(first)) {revision++}
+                    FocusButton(tr("Nuevo enlace","New link"),modifier=Modifier.focusRequester(first)) {receiver?.let {it.openPairing();pairingRevision++} ?: run {revision++}}
                     FocusButton(tr("Desconectar","Disconnect")) {enabled=false;state.localCastPairing=false}
                     if(liteRP307) FocusButton(tr("Cerrar","Close")) {state.localCastPairing=false}
                 }
