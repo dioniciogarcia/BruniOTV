@@ -97,6 +97,14 @@ internal fun LocalCastHost(state: AppState) {
                                 "home" -> {dismissRemoteRP167();state.localCastPairing=false;state.sourceSelection=null;state.contextTitle=null;state.miniPlayer=false;state.screen=Screen.HOME}
                                 "text" -> {dismissRemoteRP167();state.localCastPairing=false;state.sourceSelection=null;state.contextTitle=null;state.searchQuery=value;state.remoteSearchRP167=java.util.UUID.randomUUID().toString() to value;state.screen=Screen.SEARCH}
                                 "type" -> {val connection=RemoteWindowsRP167.focus(activityRP167)?.onCreateInputConnection(android.view.inputmethod.EditorInfo());if(connection?.commitText(value,1)!=true)android.widget.Toast.makeText(context,tr("Primero selecciona un campo de texto en la TV.","First select a text field on TV."),android.widget.Toast.LENGTH_SHORT).show()}
+                                "cast_volume" -> {
+                                    val audio=context.getSystemService(android.media.AudioManager::class.java)
+                                    val percent=value.toIntOrNull()?.takeIf {it in 0..100}
+                                    if(audio!=null && percent!=null && !audio.isVolumeFixed) runCatching {
+                                        val max=audio.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+                                        audio.setStreamVolume(android.media.AudioManager.STREAM_MUSIC,(max*percent/100.0).let {kotlin.math.round(it).toInt()},0)
+                                    }
+                                }
                                 "volume_up","volume_down","mute" -> {
                                     val audio=context.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
                                     audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC,when(action) {"volume_up"->android.media.AudioManager.ADJUST_RAISE;"volume_down"->android.media.AudioManager.ADJUST_LOWER;else->android.media.AudioManager.ADJUST_TOGGLE_MUTE},android.media.AudioManager.FLAG_SHOW_UI)

@@ -42,6 +42,7 @@ internal object MobileUiPrefsRP133 {
 @Composable
 internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
     val context=LocalContext.current
+    var gainRP322 by remember {mutableIntStateOf(HeadphoneGainRP322.read(context))}
     var page by remember {mutableStateOf("")}
     var sheet by remember {mutableStateOf<String?>(null)}
     var email by remember {mutableStateOf("")}
@@ -82,6 +83,10 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
             };sheet=null
         }}
     }
+    if(sheet=="headphone-gain-rp322") MobileSheetRP274(tr("Volumen de audífonos","Headphone volume"),{sheet=null}) {
+        MobileNoteRP276(tr("Refuerzo opcional. Empieza con el volumen bajo; no modifica el límite del sistema.","Optional boost. Start at low volume; this does not change the system volume limit."),Modifier.padding(horizontal=20.dp))
+        HeadphoneGainRP322.levels.forEach {db->MobileSheetRowRP274(headphoneGainLabelRP322(db),if(db==gainRP322) "check" else null) {gainRP322=db;HeadphoneGainRP322.save(context,db);sheet=null}}
+    }
     if(sheet=="video-compatibility-rp302") MobileSheetRP274(tr("Compatibilidad de video","Video compatibility"),{sheet=null}) {
         com.miflix.native2.data.VideoCompatibilityRP302.entries.forEach {mode ->
             MobileSheetRowRP274(videoCompatibilityLabelRP302(mode),if(state.videoCompatibilityRP302==mode) "check" else null,videoCompatibilityNoteRP302(mode)) {state.saveVideoCompatibilityRP302(mode);sheet=null}
@@ -109,6 +114,7 @@ internal fun MobileSettingsRP133(state:AppState,remote:()->Unit) {
     val playback:@Composable (()->Unit)->Unit={back->MobileSubPageRP278(state,tr("Reproducción","Playback"),back) {
             item("languages") {
                 MobileSettingRP278(tr("Audio principal","Primary audio"),value=MobileProfileFormatRP278.language(state.audioLanguage)) {sheet="audio"}
+                MobileSettingRP278(tr("Volumen de audífonos","Headphone volume"),value=headphoneGainLabelRP322(gainRP322)) {sheet="headphone-gain-rp322"}
                 MobileSettingRP278(tr("Audio secundario","Secondary audio"),value=if(state.secondaryAudioLanguageRP62.isBlank()) tr("Desactivado","Off") else MobileProfileFormatRP278.language(state.secondaryAudioLanguageRP62)) {sheet="secondary"}
                 MobileSettingRP278(tr("Subtítulos","Subtitles"),value=if(state.subtitleLanguage=="off") tr("Desactivados","Off") else MobileProfileFormatRP278.language(state.subtitleLanguage)) {sheet="subtitles"}
                 MobileSettingRP278(tr("Compatibilidad de video","Video compatibility"),value=videoCompatibilityLabelRP302(state.videoCompatibilityRP302)) {sheet="video-compatibility-rp302"}

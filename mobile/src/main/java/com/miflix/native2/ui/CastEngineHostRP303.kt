@@ -199,6 +199,7 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
                 val paired=withTimeout(10000L) {target.pair(code)}
                 stopCurrent();native=paired;pendingNative=null;ready=device;blocked=null
                 publish(CastLinkRP291.CONNECTED,device,tr("Elige una película o serie.","Choose a movie or show."))
+                watchNativeRP322(paired)
             } catch(e:CancellationException) {throw e} catch(_:Exception) {message(tr("Código incorrecto o vencido.","Incorrect or expired code."))}
         }
     }
@@ -280,7 +281,10 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
             if(state.playerRequest?.playbackId==req.playbackId) {
                 localOfferId=null;localPosition=null
             }
-        } finally {inFlight=null}
+        } finally {
+            inFlight=null
+            native?.takeIf {ready!=null && watchJob?.isActive!=true}?.let {watchNativeRP322(it)}
+        }
     }
     private fun offer() {
         val now=media.value ?: return
@@ -394,7 +398,36 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
             } finally {changing=false}
         }
     }
+    /** Follow the TV's actual player, even when the TV remote started or changed the title. */
+    private fun watchNativeRP322(paired:BrunioSessionRP303) {
+        watchJob?.cancel()
+        watchJob=scope.launch {
+            var failed=0
+            while(isActive && allowed() && native===paired && ready!=null) {
+                if(!state.appForeground) {delay(2500);continue}
+                if(inFlight!=null) {delay(250);continue}
+                try {
+                    val status=paired.status()
+                    if(native!==paired || inFlight!=null) continue
+                    failed=0
+                    val local=active?.takeIf {matchesNative(it,status)}
+                    if(local==null) active=null
+                    media.value=nativeCastMediaRP322(status,local!=null)
+                    // TV owns its watch progress; do not write a phone profile or a stale episode.
+                    if(media.value!=null && ui.value.message.isNotBlank()) message("")
+                } catch(e:CancellationException) {throw e}
+                catch(_:Exception) {
+                    if(++failed>=3) {
+                        val lost=ready;ready=null;native=null;active=null;loadedId=null;media.value=null
+                        publish(CastLinkRP291.DISCONNECTED,lost,tr("Se perdió la conexión. Vuelve a vincular la TV.","Connection lost. Pair the TV again."));break
+                    }
+                }
+                delay(if(media.value==null) 2000L else 1000L)
+            }
+        }
+    }
     private fun watch(req:PlayerRequest) {
+        native?.let {watchNativeRP322(it);return}
         watchJob?.cancel()
         watchJob=scope.launch {
             var failed=0;var lastSave=0L
@@ -404,15 +437,7 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
                 try {
                     val remote=client()
                     val dlna=receiver
-                    val localNative=native
-                    val fresh=if(localNative!=null) {
-                        val status=localNative.status();check(matchesNative(req,status))
-                        fun nativeTracks(key:String):List<CastTrackRP291> {
-                            val arr=status.optJSONArray(key) ?: return emptyList()
-                            return (0 until minOf(arr.length(),64)).mapNotNull {i->arr.optJSONObject(i)?.let {t->CastTrackRP291(t.optString("id"),t.optString("label"),t.optString("detail"),t.optBoolean("selected"))}}
-                        }
-                        before.copy(positionMs=status.optLong("position").coerceAtLeast(0),durationMs=status.optLong("duration").coerceAtLeast(0),paused=!status.optBoolean("playing"),buffering=status.optBoolean("loading"),seekable=status.optBoolean("seekable"),audio=nativeTracks("audio"),subtitles=nativeTracks("subtitles"))
-                    } else if(remote!=null) {
+                    val fresh=if(remote!=null) {
                         val status=remote.mediaStatus
                         val ids=status?.activeTrackIds?.toSet().orEmpty()
                         val tracks=remote.mediaInfo?.mediaTracks.orEmpty()
@@ -447,14 +472,14 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
             }
         }
     }
-    private fun saveProgress() {val req=active ?: return;val value=media.value ?: return;if(value.durationMs>0) state.updateProgress(req,value.positionMs,value.durationMs)}
-    private suspend fun stopCurrent() {
+    private fun saveProgress() {if(native!=null) return;val req=active ?: return;val value=media.value ?: return;if(value.durationMs>0) state.updateProgress(req,value.positionMs,value.durationMs)}
+    private suspend fun stopCurrent(stopNativePlayback:Boolean=false) {
         watchJob?.cancel();watchJob=null;saveProgress()
         findJob?.cancel();trackJob?.cancel();changing=false;subtitles=emptyList();links=emptyList();loadedTexts=emptyList()
         texts?.close();texts=null
         val oldSession=session;val oldReceiver=receiver;val oldNative=native;val oldReq=active
         ready=null;loadedId=null;session=null;receiver=null;native=null;active=null;media.value=null
-        if(oldNative!=null && oldReq!=null) try {withTimeoutOrNull(5000L) {if(matchesNative(oldReq,oldNative.status())) oldNative.command("home")}} catch(e:CancellationException) {throw e} catch(_:Exception) {}
+        if(stopNativePlayback && oldNative!=null && oldReq!=null) try {withTimeoutOrNull(5000L) {if(matchesNative(oldReq,oldNative.status())) oldNative.command("home")}} catch(e:CancellationException) {throw e} catch(_:Exception) {}
         if(oldSession!=null) runCatching {
             oldSession.remoteMediaClient?.stop()
             cast?.sessionManager?.endCurrentSession(true)
@@ -470,7 +495,7 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
         }
     }
     private fun action(block:suspend (RemoteMediaClient?,Receiver267?)->Unit) {
-        if(!allowed() || ready==null || active==null) return
+        if(!allowed() || ready==null || media.value==null || (native==null && active==null)) return
         scope.launch {try {block(client(),receiver)} catch(e:CancellationException) {throw e}
             catch(_:Exception) {message(tr("El receptor no admitió esta acción.","The receiver did not support this action."))}}
     }
@@ -484,7 +509,10 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
         val at=positionMs.coerceIn(0,media.value?.durationMs?.coerceAtLeast(0) ?: 0)
         if(native!=null) native?.command("seek_to",at.toString()) else if(remote!=null) remote.seek(MediaSeekOptions.Builder().setPosition(at).build()) else dlna?.seek303(at)
     }
-    override fun volume(value:Float) {if(allowed()) runCatching {session?.volume=value.toDouble().coerceIn(0.0,1.0)}}
+    override fun volume(value:Float) {
+        if(native!=null) action {_,_->native?.command("cast_volume",(value.coerceIn(0f,1f)*100).toInt().toString())}
+        else if(allowed()) runCatching {session?.volume=value.toDouble().coerceIn(0.0,1.0)}
+    }
     private fun selectTrack(type:Int,id:String?)=action {remote,_->
         if(native!=null) native?.command(if(type==MediaTrack.TYPE_AUDIO) "cast_audio" else "cast_subtitle",id ?: "off")
         else if(remote!=null) {
@@ -498,6 +526,7 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
     override fun audio(id:String) {if(id.startsWith(CastOffersRP312.LINK)) pickLink(id) else selectTrack(MediaTrack.TYPE_AUDIO,id)}
     override fun subtitles(id:String?) {if(id?.startsWith(CastOffersRP312.TEXT)==true && native==null) pickText(id) else {if(!changing && trackJob?.isActive==true) {trackJob?.cancel();message(notice)};selectTrack(MediaTrack.TYPE_TEXT,id)}}
     override fun next() {
+        if(native!=null) {if(media.value?.hasNext==true) action {_,_->native?.command("cast_next")};return}
         val req=active ?: return
         if(!allowed() || ready==null) return
         scope.launch {state.nextEpisode(req)?.let {state.playNext(req,it)}}
@@ -505,7 +534,7 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
     override fun transfer() {
         val req=active ?: return;val at=media.value?.positionMs ?: req.resumeMs
         scope.launch {
-            stopCurrent();blocked=null;localOfferId=null;localPosition=null
+            stopCurrent(stopNativePlayback=true);blocked=null;localOfferId=null;localPosition=null
             state.playerRequest=req.copy(resumeMs=at,playbackId=UUID.randomUUID().toString())
             state.selected=req.item;state.miniPlayer=false;state.screen=Screen.PLAYER
             publish(CastLinkRP291.IDLE,null,"")
@@ -518,6 +547,30 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
         if(old!=null) scope.launch {runCatching {old.stop303()}}
         ready=null;loadedId=null;localPosition=null;active=null;media.value=null
     }
+}
+
+/** Map only authenticated receiver metadata; never expose the video's private URL. */
+internal fun nativeCastMediaRP322(status:org.json.JSONObject,canTransfer:Boolean):CastMediaRP291? {
+    if(!status.optBoolean("active") || status.optString("title").isBlank()) return null
+    fun string(key:String)=status.optString(key,"").takeUnless {it=="null"}.orEmpty()
+    fun tracks(key:String):List<CastTrackRP291> {
+        val rows=status.optJSONArray(key) ?: return emptyList()
+        return (0 until minOf(rows.length(),64)).mapNotNull {i->rows.optJSONObject(i)?.let {t->
+            val id=t.optString("id")
+            if(!id.matches(Regex("[0-9]{1,3}:[0-9]{1,3}"))) null else CastTrackRP291(id,t.optString("label"),t.optString("detail"),t.optBoolean("selected"))
+        }}
+    }
+    val duration=status.optLong("duration").coerceAtLeast(0)
+    val quality=status.optInt("quality").takeIf {it in listOf(360,480,576,720,1080,1440,2160,4320)}
+    val position=status.optLong("position").coerceAtLeast(0)
+    val volume=status.optDouble("volume",Double.NaN).takeIf {it.isFinite() && it in 0.0..1.0}?.toFloat()
+    return CastMediaRP291(title=string("title"),poster=string("poster").takeIf {it.isNotBlank()},year=string("year"),
+        runtimeMinutes=(duration/60000L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
+        season=status.optInt("season").coerceAtLeast(0),episode=status.optInt("episode").coerceAtLeast(0),episodeTitle=string("episodeTitle"),
+        quality=quality?.let {listOf(if(it==2160) "4K" else "${it}p")}.orEmpty(),
+        positionMs=if(duration>0) position.coerceAtMost(duration) else position,durationMs=duration,seekable=status.optBoolean("seekable") && duration>0,
+        paused=!status.optBoolean("playing"),buffering=status.optBoolean("loading"),volume=volume,
+        audio=tracks("audio"),subtitles=tracks("subtitles"),hasNext=status.optBoolean("hasNext"),canTransfer=canTransfer)
 }
 
 internal fun castDirectRP303(url:String,hasHeaders:Boolean):Boolean = !hasHeaders && runCatching {val u=java.net.URI(url);u.scheme in setOf("http","https") && !u.host.isNullOrBlank() && u.userInfo==null && url.none {it<' '}}.getOrDefault(false)

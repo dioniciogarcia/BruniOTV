@@ -1492,6 +1492,7 @@ fun SettingsScreen(state: AppState, onBack: () -> Unit) {
                         SettingsSectionCard(onFocused={ visualHelp=null;helpTitle=tr("Idioma del audio","Audio language");helpDescription=tr("Idioma principal y secundario de reproducción. El secundario se guarda por perfil y se intenta si no está el principal.","Primary and secondary playback language. The secondary language is saved per profile and tried when the primary is unavailable.");helpIndex=3 }) {
                 Text(tr("Preferencias de reproducción","Playback preferences"),color=Color.White,fontSize=22.sp,fontWeight=tvHeadRP287, lineHeight=26.sp)
                 Text(tr("Auriculares: ajuste estéreo automático al conectarlos a la TV. La sincronización depende también de la TV y los auriculares.","Headphones: automatic stereo adjustment when connected to the TV. Sync also depends on your TV and headphones."),color=Muted,fontSize=14.sp)
+                HeadphoneGainOptionsRP322()
                 Text("Audio: ${playbackLanguageRP264(state.audioLanguage)}",color=Muted)
                 if(com.miflix.native2.data.StreamLanguagePriority.prefersSpanish(state.audioLanguage)) {
                     Text(tr("Enlaces: español latino y de España primero; después el idioma secundario seleccionado.",
@@ -2197,6 +2198,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             "play_pause" -> if(player.isPlaying) player.pause() else player.play()
             "cast_play" -> player.play()
             "cast_pause" -> player.pause()
+            "cast_next" -> if(!request.live && request.item.type=="series") upcoming?.let {next->state.launch {state.socialAction {state.playNext(request,next)}}}
             "seek_back" -> player.seekTo((player.currentPosition-10_000).coerceAtLeast(0))
             "seek_forward" -> player.seekTo((player.currentPosition+10_000).coerceAtMost(player.duration.takeIf {it>0} ?: Long.MAX_VALUE))
             "subtitles" -> {controlsVisible=true;playerMenu="subtitles"}
@@ -2315,6 +2317,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
         cancelAutoplay=true;momentUnavailable=false;momentNotice=true;controlsVisible=true
     },onUnavailable={cancelAutoplay=true;momentUnavailable=true;momentNotice=true;controlsVisible=true})
     HeadphoneAudioRouting(player) { playbackError=null }
+    HeadphoneGainEffectRP322(player)
     LaunchedEffect(player) {
         var publishedAt=0L;var lastStatus:Pair<Boolean,Boolean>?=null
         try {
@@ -2330,7 +2333,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                     .put("poster",request.item.poster ?: org.json.JSONObject.NULL)
                     .put("season",request.season).put("episode",request.episode)
                     .put("position",positionMs).put("duration",durationMs)
-                    .put("playing",player.isPlaying).put("loading",!firstFrame)
+                    .put("playing",player.playWhenReady).put("loading",!firstFrame || player.playbackState==Player.STATE_BUFFERING)
                     .put("updatedAt",System.currentTimeMillis())
                     if(state.localCastReceiverActiveRP303) {
                         val audio=org.json.JSONArray();val text=org.json.JSONArray()
@@ -2342,6 +2345,16 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                             }
                         }
                         snapshot.put("audio",audio).put("subtitles",text).put("seekable",player.isCurrentMediaItemSeekable)
+                        snapshot.put("year",request.item.year).put("episodeTitle",episodeInfo?.takeUnless {state.hideEpisodeSpoilersRP20(request.item,it)}?.title.orEmpty())
+                            .put("hasNext",request.item.type=="series" && upcoming!=null && !request.live)
+                            .put("quality",com.miflix.native2.data.StreamOrdering.quality(request.stream))
+                        runCatching {
+                            val manager=context.getSystemService(android.media.AudioManager::class.java)
+                            if(manager!=null && !manager.isVolumeFixed) {
+                                val max=manager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC)
+                                if(max>0) snapshot.put("volume",manager.getStreamVolume(android.media.AudioManager.STREAM_MUSIC).toDouble()/max)
+                            }
+                        }
                     }
                     state.localNowPlaying=snapshot.toString()
                 }
@@ -3308,6 +3321,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
             if(player.isCurrentMediaItemSeekable) player.seekTo(player.currentPosition)
         },close={ playerMenu=null;controlInteraction++ })
         if(playerMenu=="bluetooth_sync") BluetoothSyncDialogRP300(bluetoothSyncRP300) {playerMenu=null;controlInteraction++}
+        if(playerMenu=="headphone_gain") HeadphoneGainDialogRP322 {playerMenu=null;controlInteraction++}
         if(playerMenu=="info") PlaybackInfoDialog(player,request) { playerMenu=null;controlInteraction++ }
         if(playerMenu=="channel_permission" && !liteRP307) AskRP307(tr("El anfitrión elige el canal","The host picks the channel"),tr("El anfitrión cambia el canal de la sala. Sal de la sala si quieres ver otro por tu cuenta.","The host changes the party channel. Leave the party to watch a different channel independently."),{playerMenu=null}) {start->
             AnswerRP307(tr("Entendido","Got it"),"check",Modifier.focusRequester(start),primary=true) {playerMenu=null;controlInteraction++}
@@ -3364,7 +3378,7 @@ fun PlayerScreen(state: AppState, request: PlayerRequest, onClose: () -> Unit) {
                 onInteraction={ controlInteraction++ },
                 onPlay={ userPlayback(!player.playWhenReady) },
                 onResize={ resizeMode=if(resizeMode == androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT) androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT },
-                onMenu={ if(it=="fix_video") fixVideoRP302() else if(com.miflix.native2.data.LiteEdition.enabled && it=="channels" && request.liveProvider=="sports") onClose() else playerMenu=it }, onLinks={ if(request.live && (request.liveProvider=="sports" || request.liveProvider==com.miflix.native2.data.NuvioTestConfigRP49.PROVIDER)) playerMenu="sports_links" else state.launch { state.playerSources(request,player.currentPosition) } },
+                onMenu={ if(it=="fix_video") fixVideoRP302() else if(it=="cast_pair") {playerMenu=null;state.localCastPairing=true} else if(com.miflix.native2.data.LiteEdition.enabled && it=="channels" && request.liveProvider=="sports") onClose() else playerMenu=it }, onLinks={ if(request.live && (request.liveProvider=="sports" || request.liveProvider==com.miflix.native2.data.NuvioTestConfigRP49.PROVIDER)) playerMenu="sports_links" else state.launch { state.playerSources(request,player.currentPosition) } },
                 onSeek={ if(player.isCurrentMediaItemSeekable) { if(state.partyRole==PartyRole.GUEST && state.watchParty?.hostOnlyControls==true) state.partyFollowHost=false;positionMs=it; player.seekTo(it) } }, seekable=player.isCurrentMediaItemSeekable && durationMs>0,
                 party=state.watchParty!=null,onParty={ openPlayerParty() },
                 onChat={ if(state.watchParty==null) openPlayerParty() else playerMenu="party-chat" },

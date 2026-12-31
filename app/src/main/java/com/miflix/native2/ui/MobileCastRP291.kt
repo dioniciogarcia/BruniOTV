@@ -57,7 +57,7 @@ internal enum class CastLinkRP291 {IDLE,SCANNING,CONNECTING,CONNECTED,UNAVAILABL
     val positionMs:Long=0,val durationMs:Long=0,val seekable:Boolean=true,val paused:Boolean=false,val buffering:Boolean=false,
     val volume:Float?=null,val audio:List<CastTrackRP291> = emptyList(),val subtitles:List<CastTrackRP291> = emptyList(),val hasNext:Boolean=false,
     /** [choices]: Audio and Subtitles stay on screen even before the receiver lists anything. [links]: the same title with other audio. */
-    val choices:Boolean=false,val links:List<CastTrackRP291> = emptyList(),val searching:Boolean=false,val audioLabel:String="",val audioNote:String="")
+    val choices:Boolean=false,val links:List<CastTrackRP291> = emptyList(),val searching:Boolean=false,val audioLabel:String="",val audioNote:String="",val canTransfer:Boolean=true)
 
 internal interface CastActionsRP291 {
     fun scan()
@@ -202,7 +202,7 @@ internal fun MobileCastSheetRP291(ui:CastUiRP291?,actions:CastActionsRP291?,load
         if(ui.pairing && device!=null) {
             var code by remember(device.id) {mutableStateOf("")}
             Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Text(tr("Abre Conectar teléfono / PC en BruniO TV e introduce el código de seis dígitos.","Open Connect phone / PC on BruniO TV and enter its six-digit code."),color=MobileLookRP274.soft,fontSize=14.sp)
+                Text(tr("Abre Conectar teléfono / PC en BruniO TV, incluso durante la reproducción, e introduce el código de seis dígitos.","Open Connect phone / PC on BruniO TV, even while a video is playing, and enter its six-digit code."),color=MobileLookRP274.soft,fontSize=14.sp)
                 androidx.compose.foundation.text.BasicTextField(value=code,onValueChange={code=it.filter {ch->ch in '0'..'9'}.take(6)},
                     singleLine=true,keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.NumberPassword),
                     textStyle=androidx.compose.ui.text.TextStyle(color=Color.White,fontSize=24.sp),cursorBrush=androidx.compose.ui.graphics.SolidColor(Color.White),
@@ -210,6 +210,7 @@ internal fun MobileCastSheetRP291(ui:CastUiRP291?,actions:CastActionsRP291?,load
                 MobilePillRP274(tr("Conectar","Connect"),enabled=code.length==6) {actions.pair(code);code=""}
             }
         }
+        if(current==null && ui.devices.none {it.kind==CastKindRP291.BRUNIO}) MobileNoteRP276(tr("Para controlar BruniO TV, abre Conectar teléfono / PC en la TV (también disponible en Más durante la reproducción).","To control BruniO TV, open Connect phone / PC on the TV (also available in More during playback)."),Modifier.padding(horizontal=20.dp))
         val others=CastFormatRP291.ordered(ui.devices).filter {it.id!=current?.id}
         if(others.isNotEmpty()) {
             if(current!=null) {MobileDividerRP278();Text(tr("Otros dispositivos","Other devices"),color=MobileLookRP274.soft,fontSize=13.sp,modifier=Modifier.padding(horizontal=20.dp,vertical=4.dp))}
@@ -365,8 +366,8 @@ private fun CastControlsRP291(ui:CastUiRP291,media:CastMediaRP291,actions:CastAc
         }
         if(ui.message.isNotBlank()) Text(ui.message,color=MobileLookRP274.ink,fontSize=13.sp,lineHeight=18.sp,textAlign=TextAlign.Center,maxLines=3,overflow=TextOverflow.Ellipsis,modifier=Modifier.fillMaxWidth().padding(vertical=4.dp).semantics {liveRegion=LiveRegionMode.Polite})
         Box(Modifier.padding(top=10.dp)) {MobilePairRP278 {
-            if(live) MobilePillRP274(tr("Ver aquí","Watch here"),Modifier.semantics {contentDescription=if(tablet) tr("Continuar en esta tableta","Continue on this tablet") else tr("Continuar en este celular","Continue on this phone")},if(tablet) "tablet" else "phone",primary=false) {actions.transfer()}
-            else ui.device?.let {device->MobilePillRP274(tr("Reconectar","Reconnect"),icon="refresh",enabled=ui.link!=CastLinkRP291.CONNECTING) {actions.connect(device)}}
+            if(live && media.canTransfer) MobilePillRP274(tr("Ver aquí","Watch here"),Modifier.semantics {contentDescription=if(tablet) tr("Continuar en esta tableta","Continue on this tablet") else tr("Continuar en este celular","Continue on this phone")},if(tablet) "tablet" else "phone",primary=false) {actions.transfer()}
+            else if(!live) ui.device?.let {device->MobilePillRP274(tr("Reconectar","Reconnect"),icon="refresh",enabled=ui.link!=CastLinkRP291.CONNECTING) {actions.connect(device)}}
             MobilePillRP274(tr("Desconectar","Disconnect"),primary=false) {actions.disconnect()}
         }}
     }
