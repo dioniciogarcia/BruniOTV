@@ -1027,7 +1027,7 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
     var showRating by remember(item.cloudId) { mutableStateOf(false) }
     var showTitleTrailerRP31 by remember(item.cloudId) {mutableStateOf(false)}
     if(showTitleTrailerRP31) TitleTrailerRP31(state,item) {showTitleTrailerRP31=false}
-    var episodeChoice by remember(item.cloudId) { mutableStateOf<EpisodeSummary?>(null) }
+    var episodeChoice by remember(item.cloudId,item.type) { mutableStateOf<EpisodeSummary?>(null) }
     var showQueueAdd by remember(item.cloudId) { mutableStateOf(false) }
     var showQueue by remember { mutableStateOf(false) }
     val detailScroll=rememberLazyListState()
@@ -1038,19 +1038,20 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
     val similarFocus=remember(item.cloudId) { FocusRequester() }
     var playFocused by remember(item.cloudId) { mutableStateOf(false) }
     var interaction by remember(item.cloudId) { mutableIntStateOf(0) }
-    var autoUsed by androidx.compose.runtime.saveable.rememberSaveable(item.cloudId) { mutableStateOf(false) }
     var showSimilar by remember(item.cloudId) { mutableStateOf(false) }
     var similarLoading by remember(item.cloudId) { mutableStateOf(false) }
     var similar by remember(item.cloudId) { mutableStateOf<List<MediaSummary>>(emptyList()) }
     val menuScope=rememberCoroutineScope()
     val tv=TvSkinRP287.on
-    var tab by androidx.compose.runtime.saveable.rememberSaveable(item.cloudId) {mutableStateOf(if(item.type=="series") "episodes" else if(state.kidsMode) "similar" else "cast")}
+    var tab by androidx.compose.runtime.saveable.rememberSaveable(item.cloudId,item.type) {mutableStateOf(tvDetailSectionRP321(item.type,"",state.kidsMode))}
+    val activeTab=tvDetailSectionRP321(item.type,tab,state.kidsMode)
     var similarAsked by remember(item.cloudId) {mutableStateOf(!tv)}
     var similarLoaded by remember(item.cloudId) {mutableStateOf(false)}
-    LaunchedEffect(tv,tab) {if(tv && tab=="similar") showSimilar=true}
+    LaunchedEffect(tv,activeTab) {if(tv && activeTab=="similar") showSimilar=true}
     fun jumpTo(index:Int,focus:FocusRequester) {
+        if(item.type!="series" && focus==episodeFocus) return
         menuScope.launch {
-            if(tv) {tab=when(focus) {similarFocus->"similar";creditsFocus->"cast";else->"episodes"};delay(60)}
+            if(tv) {tab=tvDetailSectionRP321(item.type,when(focus) {similarFocus->"similar";creditsFocus->"cast";episodeFocus->"episodes";else->activeTab},state.kidsMode);delay(60)}
             withFrameNanos { }
             if(!tv) detailScroll.animateScrollToItem(index)
             withFrameNanos { }
@@ -1059,7 +1060,6 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
     }
     val canResume = (saved?.season ?: 0)>0 && (saved?.episode ?: 0)>0 && (saved?.percent ?: 0.0)<96.0
     fun playTitle() {
-        autoUsed=true
         state.launch {
             state.socialAction {
                 if(state.screen==Screen.DETAILS && state.selected?.cloudId==item.cloudId && !state.selectedUpcoming) {
@@ -1067,18 +1067,6 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
                     else state.playPrimarySeriesRP292(item)
                 }
             }
-        }
-    }
-    val autoPlayReady=playFocused && !autoUsed && state.appForeground && !state.selectedUpcoming &&
-        !state.miniPlayer && state.watchParty==null &&
-        details?.summary?.cloudId==item.cloudId && details?.imdbId!=null &&
-        !showMore && !showRecommend && !showTaste && !showRating && !showTitleTrailerRP31 && !showQueue &&
-        !showQueueAdd && !showLocalListAdd && !showNotToday && episodeChoice==null &&
-        state.assistantEpisodeRP157==null && state.sourceSelection==null && state.playbackLoading==null
-    LaunchedEffect(interaction,autoPlayReady) {
-        if(autoPlayReady) {
-            delay(15_000)
-            playTitle()
         }
     }
     LaunchedEffect(showSimilar,item.cloudId) {
@@ -1110,10 +1098,10 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     if(showRecommend) RecommendTitleDialog(state,item) { showRecommend=false }
     if(showRating) RatingDialog(state,item) { showRating=false }
-    state.assistantEpisodeRP157?.takeIf {it.show.cloudId==item.cloudId}?.let {hit ->
+    state.assistantEpisodeRP157?.takeIf {item.type=="series" && it.show.cloudId==item.cloudId}?.let {hit ->
         EpisodeActionsDialog(state,item,hit.episode,assistantNoticeRP157=if(hit.suggested) tr("Sugerencia de Gemini; la escena descrita no está confirmada.","Gemini suggestion; the described scene is unconfirmed.") else tr("Encontrado por título o sinopsis.","Found by title or synopsis.")) {state.assistantEpisodeRP157=null}
     }
-    episodeChoice?.let { ep -> EpisodeActionsDialog(state,item,ep) {episodeChoice=null} }
+    episodeChoice?.takeIf {item.type=="series"}?.let { ep -> EpisodeActionsDialog(state,item,ep) {episodeChoice=null} }
     if(showQueueAdd) QueueAddDialog(state,item) { showQueueAdd=false }
     if(showQueue) QueueDialog(state) { showQueue=false }
 
@@ -1158,11 +1146,13 @@ fun DetailsScreen(state: AppState, onBack: () -> Unit) {
         TvDetailLayoutRP287(state,item,details,playFocus,
             Modifier.onPreviewKeyEvent { event -> if(event.type==KeyEventType.KeyDown) interaction++;false }.graphicsLayer {alpha=.4f+.6f*entrance.value;translationY=(1f-entrance.value)*10.dp.toPx()},
             onBack=onBack,onPlayFocus={playFocused=it},onPlay={if(state.selectedUpcoming) state.remindMe(item) else playTitle()},onTrailer={showTitleTrailerRP31=true},onMore={showMore=true},
-            tab=tab,onTab={section->
-                tab=section
-                if(section=="episodes" && state.episodes.isNotEmpty()) jumpTo(1,episodeFocus)
+            tab=activeTab,onTab={section->
+                if(section!="episodes" || item.type=="series") {
+                    tab=tvDetailSectionRP321(item.type,section,state.kidsMode)
+                    if(tab=="episodes" && state.episodes.isNotEmpty()) jumpTo(1,episodeFocus)
+                }
             }) {area->
-            TvDetailPanelRP287(state,item,details,cast,tab,area,similar,similarLoading,similarLoaded,creditsFocus,similarFocus,episodeFocus,{episodeChoice=it})
+            TvDetailPanelRP287(state,item,details,cast,activeTab,area,similar,similarLoading,similarLoaded,creditsFocus,similarFocus,episodeFocus,{if(item.type=="series") episodeChoice=it})
         }
         return@AppShell
     }

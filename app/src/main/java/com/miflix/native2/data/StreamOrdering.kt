@@ -3,7 +3,7 @@ package com.miflix.native2.data
 import com.miflix.native2.model.StreamChoice
 import java.util.Locale
 
-/** Audio preference first when Spanish is selected; resolution and size break ties. */
+/** Preserve language eligibility and device compatibility; regular TV ranks resolution before soft preferences. */
 internal object StreamOrdering {
     private val fallbackLimit=com.miflix.native2.player.SourceFallbackBudget.MAX_ATTEMPTS
     private val resolution=Regex("(?<!\\d)(4320|2160|1440|1080|720|576|480|360)(?:p)?(?!\\d)",RegexOption.IGNORE_CASE)
@@ -95,18 +95,24 @@ internal object StreamOrdering {
                 val bytes = bytes(row)
                 val rate = if (bandwidthBps > 0) AdaptiveSourcePolicy.rate(bytes, durationSeconds, quality) else 0L
                 val over = bandwidthBps > 0 && !AdaptiveSourcePolicy.fits(rate, bandwidthBps)
-                // On regular TVs, an untagged video may contain English. Try a compatible
-                // UHD file before a confirmed HD file; keep explicitly foreign releases below both.
-                val tier=if(preferHighestQuality && english && unknownAudioRP320(row)) 0 else language
+                // On regular TVs, unknown audio is eligible alongside a confirmed preferred language.
+                // Explicitly foreign releases and the strict Spanish-only policy retain their priority rules.
+                val tier=if(preferHighestQuality && (english || !nativeSpanishOnly) && unknownAudioRP320(row)) 0 else language
                 Ranked(row, language, tier, region, devicePenalty(row), provider, over, if (over) rate else 0L, quality,
                     NativeVodPolicyRP77.sizeKey(bytes, nativeSizeAscending && nativeRP77(row)))
             }
-            .sortedWith(compareBy<Ranked> {if(nativePriority) NativePriorityRP295.providerRank(it.stream) else 0}.thenBy { it.languageTier }.thenBy { it.region }.thenBy { it.device }
-                // For regular TV, provider order is a tie-breaker, not a resolution ceiling.
-                // The explicit Native-first preference and language/compatibility rules remain above it.
+            .sortedWith(compareBy<Ranked> {if(nativePriority) NativePriorityRP295.providerRank(it.stream) else 0}.thenBy { it.languageTier }
+                .thenBy { if(preferHighestQuality) 0 else it.region }
+                .thenBy { it.device }
                 .thenBy { if(preferHighestQuality) 0 else it.provider }
-                .thenBy { it.overBudget }.thenBy { it.excessRate }.thenByDescending { it.quality }
-                .thenBy { it.language }.thenByDescending { it.size }.thenBy { if(preferHighestQuality) it.provider else 0 })
+                // TV selects the highest compatible resolution before estimated bandwidth or region.
+                // Lower resolutions remain available as fallbacks; mobile/Lite retain their existing policy.
+                .thenBy { if(preferHighestQuality) false else it.overBudget }
+                .thenBy { if(preferHighestQuality) 0L else it.excessRate }
+                .thenByDescending { it.quality }
+                .thenBy { it.language }.thenBy { it.region }
+                .thenBy { it.overBudget }.thenBy { it.excessRate }
+                .thenByDescending { it.size }.thenBy { if(preferHighestQuality) it.provider else 0 })
             .map { it.stream }
             .distinctBy { it.addonName to it.url }
             .toList()

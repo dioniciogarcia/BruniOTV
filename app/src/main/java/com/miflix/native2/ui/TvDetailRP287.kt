@@ -67,20 +67,31 @@ internal fun TvTabStripRP287(tabs:List<Pair<String,String>>,open:String,modifier
     }
 }
 
+/** Restored or delayed navigation must never open an episode panel for a movie. */
+internal fun tvDetailSectionRP321(type:String,section:String,kids:Boolean=false):String = when {
+    section=="episodes" && type=="series" -> "episodes"
+    section=="cast" && !kids -> "cast"
+    section=="similar" || section=="info" -> section
+    type=="series" -> "episodes"
+    kids -> "similar"
+    else -> "cast"
+}
+
 /** Right side of Detalle: one list at a time. */
 @Composable
 internal fun TvDetailPanelRP287(state:AppState,item:MediaSummary,details:MediaDetails?,cast:List<CastMember>,tab:String,modifier:Modifier,
         similar:List<MediaSummary>,similarLoading:Boolean,similarLoaded:Boolean,castFocus:FocusRequester,similarFocus:FocusRequester,
         episodeFocus:FocusRequester,onEpisodeOptions:(EpisodeSummary)->Unit) {
+    val activeTab=tvDetailSectionRP321(item.type,tab,state.kidsMode)
     Column(modifier) {
-        Text(when(tab) {
+        Text(when(activeTab) {
             "episodes"->tr("Episodios","Episodes")
             "cast"->tr("Reparto","Cast")
             "similar"->tr("Similares","Similar")
             else->if(state.kidsMode) tr("Información","Information") else tr("Información y comentarios","Info & comments")
         },color=Color.White,fontSize=18.sp,fontWeight=FontWeight.SemiBold,
             modifier=Modifier.fillMaxWidth().padding(start=6.dp,top=7.dp,bottom=10.dp))
-        when(tab) {
+        when(activeTab) {
             "episodes"->TvEpisodesRP287(state,item,details,episodeFocus,onEpisodeOptions)
             "cast"->if(cast.isEmpty()) TvNoteRP287(tr("El reparto no está disponible.","The cast is not available."),Modifier.padding(14.dp)) else
                 LazyVerticalGrid(GridCells.Fixed(4),Modifier.fillMaxSize().tvFadeRP287(top=6.dp),contentPadding=PaddingValues(top=12.dp,bottom=60.dp),
@@ -115,6 +126,7 @@ internal fun TvDetailPanelRP287(state:AppState,item:MediaSummary,details:MediaDe
 
 @Composable
 private fun TvEpisodesRP287(state:AppState,item:MediaSummary,details:MediaDetails?,episodeFocus:FocusRequester,onOptions:(EpisodeSummary)->Unit) {
+    if(item.type!="series") return
     val saved=state.progress[item.cloudId]
     val current=state.episodes.indexOfFirst {it.season==saved?.season && it.episode==saved.episode}
     val list=rememberLazyListState(initialFirstVisibleItemIndex=current.coerceAtLeast(0))

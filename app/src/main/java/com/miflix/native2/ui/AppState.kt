@@ -3941,6 +3941,7 @@ class AppState(context: Context) {
 
     suspend fun loadSeason(season: Int) {
         val item = selected ?: return
+        if(item.type!="series") return
         if(season < 1 || season > (details?.seasonCount ?: 0)) return
         currentSeason = season
         episodes.clear()
@@ -4270,6 +4271,7 @@ class AppState(context: Context) {
 
     suspend fun playEpisode(ep: EpisodeSummary, fromStart: Boolean=false) {
         val item = selected ?: return
+        if(item.type!="series") return
         if(!rapidPlaybackRP87.accept("${localExtrasScope()}:playEpisode:${item.cloudId}:${ep.season}:${ep.episode}:$fromStart",android.os.SystemClock.uptimeMillis())) return
         latestPlaybackRP87.cancel()
         if(playDownloadedRP289(item,ep.season,ep.episode,fromStart)) return

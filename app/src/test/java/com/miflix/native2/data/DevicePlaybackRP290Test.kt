@@ -90,6 +90,14 @@ class DevicePlaybackRP290Test {
         assertEquals(hd,StreamOrdering.best(candidates,"en",devicePenalty=device::penalty,preferHighestQuality=false))
         assertEquals(hd,StreamOrdering.best(candidates,"en",devicePenalty=device.copy(height=1080)::penalty,preferHighestQuality=true))
     }
+    @Test fun tvResolutionWinsOverEstimatedBandwidth() {
+        val device=DevicePlaybackRP290(2160,mapOf("video/hevc" to 2160),false,preferHighestQuality=true)
+        val hd=row("hd","1080p HEVC English 1 GB")
+        val uhd=row("uhd","4K HEVC English 40 GB")
+        val rows=listOf(hd,uhd)
+        assertEquals(uhd,StreamOrdering.best(rows,"en",bandwidthBps=8_000_000,durationSeconds=7200,devicePenalty=device::penalty,preferHighestQuality=true))
+        assertEquals(hd,StreamOrdering.best(rows,"en",bandwidthBps=8_000_000,durationSeconds=7200,devicePenalty=device::penalty,preferHighestQuality=false))
+    }
     @Test fun startupIsNotCountedAsRebuffering() {
         val trace=InstantPlayTraceRP287(100)
         trace.bufferState(200,true)
