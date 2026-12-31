@@ -181,6 +181,7 @@ internal fun TvDetailLayoutRP287(state:AppState,item:MediaSummary,details:MediaD
     BoxWithConstraints(modifier.fillMaxSize().padding(start=TvLookRP286.margin,end=TvLookRP286.margin-6.dp)) {
       val panelWidth=(maxWidth*.46f).coerceAtMost(414.dp)
       val compactHeight=maxHeight<390.dp
+      val detailPillWidth=((maxWidth-panelWidth-24.dp-12.dp)/3f).coerceAtLeast(0.dp)
       Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(24.dp)) {
         Box(Modifier.weight(1f).fillMaxHeight()) {
             Row(Modifier.padding(top=4.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -216,7 +217,7 @@ internal fun TvDetailLayoutRP287(state:AppState,item:MediaSummary,details:MediaD
                     TvDetailCaptionActionRP315(
                         if(state.selectedUpcoming) tr("Avisarme","Notify me") else if(label.startsWith(tr("Continuar","Resume")) || (item.type=="series" && resume)) tr("Continuar","Resume") else tr("Reproducir","Play"),
                         label,if(!state.selectedUpcoming) "play" else if(item.cloudId in state.favorites) "check" else "bell",
-                        Modifier.weight(2.3f),buttonModifier=Modifier.focusRequester(playFocus).fillMaxWidth(),iconOnly=false,
+                        Modifier.width(detailPillWidth),buttonModifier=Modifier.focusRequester(playFocus).fillMaxWidth(),iconOnly=false,
                         displayLabel=if(item.type=="series" && !state.selectedUpcoming && (label.startsWith(tr("Continuar T","Continue S")) || label.startsWith(tr("Reproducir T","Play S")))) label.substringAfter(' ') else label,onFocus=onPlayFocus,onHold=onMore,onClick=onPlay)
                     val added=item.cloudId in state.favorites
                     TvDetailCaptionActionRP315(tr("Mi lista","My List"),if(added) tr("Quitar de Mi lista","Remove from My List") else tr("Mi lista","My List"),
@@ -226,14 +227,14 @@ internal fun TvDetailLayoutRP287(state:AppState,item:MediaSummary,details:MediaD
                     } else {
                         TvDetailCaptionActionRP315(tr("Tráiler","Trailer"),tr("Tráiler","Trailer"),"trailer",Modifier.weight(1f),onClick=onTrailer)
                     }
-                    if(!state.kidsMode) TvDetailCaptionActionRP315(tr("Sala compartida","Watch Party"),tr("Sala compartida","Watch Party"),"friends",Modifier.weight(1f)) {state.screen=Screen.WATCH_PARTY}
-                    TvDetailCaptionActionRP315(tr("Más opciones","More options"),tr("Más opciones","More options"),"more",Modifier.weight(1f),onClick=onMore)
+                    if(!state.kidsMode) TvDetailCaptionActionRP315(tr("Sala","Party"),tr("Sala","Party"),"friends",Modifier.weight(1f)) {state.screen=Screen.WATCH_PARTY}
+                    TvDetailCaptionActionRP315(tr("Opciones","Options"),tr("Opciones","Options"),"more",Modifier.weight(1f),onClick=onMore)
                 }
                 // These are navigation controls, not a second set of buttons in the right panel.
-                Row(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(4.dp),verticalAlignment=Alignment.CenterVertically) {
-                    if(!state.kidsMode) TvTextTabRP287(tr("Reparto","Cast"),tab=="cast",Modifier.weight(1f),strong=true) {onTab("cast")}
-                    TvTextTabRP287(tr("Similares","Similar"),tab=="similar",Modifier.weight(1f),strong=true) {onTab("similar")}
-                    TvTextTabRP287("Info",tab=="info",Modifier.weight(1f),strong=true) {onTab("info")}
+                Row(Modifier.fillMaxWidth().focusGroup(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.CenterVertically) {
+                    if(!state.kidsMode) TvDetailSectionRP326(tr("Reparto","Cast"),tab=="cast",Modifier.width(detailPillWidth)) {onTab("cast")}
+                    TvDetailSectionRP326(tr("Similares","Similar"),tab=="similar",Modifier.width(detailPillWidth)) {onTab("similar")}
+                    TvDetailSectionRP326("Info",tab=="info",Modifier.width(detailPillWidth)) {onTab("info")}
                 }
                 val left=MobileHomeFormatRP274.minutesLeft(saved)
                 if(!state.selectedUpcoming && left!=null && (saved?.percent ?: 0.0) in 1.0..95.0) Row(Modifier.padding(top=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
@@ -272,5 +273,17 @@ private fun TvDetailCaptionActionRP315(caption:String,label:String,icon:String,m
             MobileGlyphRP274(icon,tint=ink,filled=icon=="play",size=if(icon=="play") 14.dp else 19.dp)
             if(!iconOnly) Text(displayLabel,color=ink,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
         }
+    }
+}
+
+@Composable
+private fun TvDetailSectionRP326(label:String,selected:Boolean,modifier:Modifier=Modifier,onClick:()->Unit) {
+    var focused by remember {mutableStateOf(false)}
+    Box(modifier.height(44.dp).onFocusChanged {focused=it.isFocused}
+        .remotePressRP287(label,onClick,null)
+        .background(if(focused) Color.White else TvLookRP286.glass,CircleShape)
+        .then(if(selected && !focused) Modifier.border(1.dp,Color.White.copy(alpha=.8f),CircleShape) else Modifier)
+        .padding(horizontal=8.dp),contentAlignment=Alignment.Center) {
+        Text(label,color=if(focused) TvLookRP286.dark else Color.White,fontSize=14.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
     }
 }

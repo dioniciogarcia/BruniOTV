@@ -1959,7 +1959,13 @@ class AppState(context: Context) {
         val ascending=nativeSizeAscendingRP77;val spanish=nativeSpanishOnlyRP77;val maxBytes=streamSizeBytes
         return kotlinx.coroutines.withContext(Dispatchers.Default) {
             val accepted=if(item==null) rows else rows.filter(StreamFilters.matcher(item.type,item.year,maxBytes,item.title))
-            StreamOrdering.sorted(accepted,audio,providerOrder=order,secondaryAudio=secondary,nativeSizeAscending=ascending,nativeSpanishOnly=spanish)
+            val ranked=StreamOrdering.sorted(accepted,audio,providerOrder=order,secondaryAudio=secondary,nativeSizeAscending=ascending,nativeSpanishOnly=spanish)
+            if(ranked.size<=SourceLimitRP326.MAX_RESULTS || LiteEdition.enabled) ranked else {
+                val device=withContext(Dispatchers.IO) {DevicePlaybackRP290.capture(appContext)}
+                val compatible=StreamOrdering.sorted(device.compatible(ranked),audio,providerOrder=order,secondaryAudio=secondary,
+                    nativeSizeAscending=ascending,nativeSpanishOnly=spanish,devicePenalty=device::penalty,preferHighestQuality=device.preferHighestQuality)
+                SourceLimitRP326.retain(ranked,compatible)
+            }
         }
     }
     /** External receivers cannot necessarily decode the same audio formats as the phone. */
@@ -4347,9 +4353,12 @@ class AppState(context: Context) {
         error=null
         val results=linkedMapOf<String,StreamChoice>()
         val device=withContext(Dispatchers.IO) {DevicePlaybackRP290.capture(appContext)}
-        fun publish(batch:List<StreamChoice>,loading:Boolean) {
+        suspend fun publish(batch:List<StreamChoice>,loading:Boolean) {
+            if(current()==null) return
+            val bounded=sortPlaybackRowsRP92(device.compatible(batch),item)
             val selection=current() ?: return
-            device.compatible(batch).forEach { results.putIfAbsent(SourcePaginationRP12.key(it),it) }
+            results.clear()
+            bounded.forEach { results.putIfAbsent(SourcePaginationRP12.key(it),it) }
             sourceSelection=selection.copy(streams=results.values.toList(),loading=loading)
         }
         try {

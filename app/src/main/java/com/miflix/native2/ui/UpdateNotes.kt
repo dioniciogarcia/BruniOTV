@@ -675,6 +675,11 @@ internal object UpdateNotes {
     private val rp312Changes=listOf(
         "RP312: al buscar en TV, derecha desde el teclado empieza en el primer resultado; las consultas y filtros nuevos reinician la lista sin robar el foco al escribir." to "RP312: when searching on TV, Right from the keyboard starts at the first result; new queries and filters reset the list without stealing focus while typing."
     )
+    private val rp326Changes=if(BuildConfig.BRUNIO_LITE) listOf(
+        "RP326: se conserva la interfaz ligera y su política de fuentes." to "RP326: lightweight interface and source policy retained."
+    ) else listOf(
+        "RP326: hasta 24 enlaces por búsqueda, conservando alternativas compatibles; botones de detalles TV uniformes, etiquetas más cortas y nombres completos del reparto." to "RP326: up to 24 links per search, retaining compatible alternatives; consistent TV detail buttons, shorter labels and full cast names."
+    )
     private val rp325Changes=if(BuildConfig.BRUNIO_LITE) listOf(
         "RP325: estabilidad de las alertas del calendario; se conserva la interfaz ligera." to "RP325: calendar alert stability; lightweight interface retained."
     ) else listOf(
@@ -741,7 +746,7 @@ internal object UpdateNotes {
     ) else listOf(
         "RP313: mejoras al transmitir desde BruniO Mobile. Esta edición no tiene cambios visibles." to "RP313: Casting improvements in BruniO Mobile. This edition has no visible changes."
     )
-    val changes=rp325Changes+rp323Changes+rp322Changes+rp321Changes+rp320Changes+rp319Changes+rp318Changes+rp317Changes+rp316Changes+rp315Changes+rp314Changes+rp313Changes+rp312Changes+rp311Changes+rp310Changes+rp309Changes+rp308Changes+rp307Changes+rp306Changes+rp305Changes+rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
+    val changes=rp326Changes+rp325Changes+rp323Changes+rp322Changes+rp321Changes+rp320Changes+rp319Changes+rp318Changes+rp317Changes+rp316Changes+rp315Changes+rp314Changes+rp313Changes+rp312Changes+rp311Changes+rp310Changes+rp309Changes+rp308Changes+rp307Changes+rp306Changes+rp305Changes+rp304Changes+rp303Changes+rp302Changes+(if(mobileReleaseRP135) listOf(
         "RP298: Las fuentes nativas ahora se llaman BruniO + TorBox. Con TorBox activo, BruniO prueba siempre el siguiente enlace si uno falla." to
             "RP298: Native sources are now called BruniO + TorBox. With TorBox on, BruniO always tries the next link if one fails.",
         "RP297: TorBox explica por qué no hay enlaces y permite mostrar todos los idiomas." to

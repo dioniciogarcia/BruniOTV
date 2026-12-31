@@ -3778,8 +3778,11 @@ internal fun CastCard(person: CastMember, state: AppState,modifier: Modifier=Mod
             else Text(person.name.split(" ").take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString(""), color = Color(0xFFAAAAAF), fontSize = 22.sp, lineHeight=26.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(8.dp))
-        Text(person.name, color = Color.White, fontSize = 13.sp, lineHeight=16.sp, maxLines = 1)
-        if (person.character.isNotBlank()) Text(person.character, color = Muted, fontSize = 10.sp, lineHeight=12.sp, maxLines = 1)
+        Text(person.name, color = Color.White, fontSize = if(tv) 12.sp else 13.sp, lineHeight=15.sp,
+            modifier=Modifier.fillMaxWidth().padding(horizontal=2.dp).heightIn(min=30.dp),
+            textAlign=androidx.compose.ui.text.style.TextAlign.Center,softWrap=true)
+        if (person.character.isNotBlank()) Text(person.character, color = Muted, fontSize = 10.sp, lineHeight=12.sp,
+            modifier=Modifier.fillMaxWidth().padding(horizontal=2.dp),textAlign=androidx.compose.ui.text.style.TextAlign.Center,maxLines=2,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
