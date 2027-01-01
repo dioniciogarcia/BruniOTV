@@ -12,11 +12,12 @@ public final class LocalCastAccess {
     private String code;
     private String linkTicket;
     private boolean revoked;
+    private boolean directEnabled;
     public volatile long pairUntil;
     private final Map<String,Session> sessions=new LinkedHashMap<>();
     private final Map<String,long[]> attempts=new LinkedHashMap<>();
     private final Map<String,Long> received=new LinkedHashMap<>();
-    private static final class Session {final String origin,ip;final boolean nativeApp;final long maximum;long until;Session(String o,String address,long now,boolean nativeApp){origin=o;ip=address;this.nativeApp=nativeApp;until=now+1800000L;maximum=now+43200000L;}}
+    private static final class Session {final String origin,ip;final boolean nativeApp,direct;final long maximum;long until;Session(String o,String address,long now,boolean nativeApp,boolean direct){origin=o;ip=address;this.nativeApp=nativeApp;this.direct=direct;until=now+1800000L;maximum=now+43200000L;}}
     public LocalCastAccess(String code,Clock clock){this(code,clock,true);}
     public LocalCastAccess(String code,Clock clock,boolean open){this.code=code;this.clock=clock;pairUntil=open?clock.now()+120000L:0L;linkTicket=randomToken();}
     /** Rotate only the pairing capability, not established authenticated sessions. */
@@ -33,10 +34,28 @@ public final class LocalCastAccess {
         long now=clock.now();if(revoked || now>=pairUntil)return null;long[] a=attempts.get(ip);
         if(a==null||now-a[0]>=60000L){a=new long[]{now,0};if(attempts.size()>=64)attempts.clear();attempts.put(ip,a);}
         if(++a[1]>5 || !MessageDigest.isEqual(code.getBytes(StandardCharsets.UTF_8),given.getBytes(StandardCharsets.UTF_8)))return null;
+        return createSession(origin,ip,now,nativeApp,false);
+    }
+    /** Explicit TV opt-in; only native clients from the already-validated private subnet. */
+    public synchronized void setDirectEnabled(boolean enabled){
+        directEnabled=enabled && !revoked;
+        if(!directEnabled) for(Iterator<Session> it=sessions.values().iterator();it.hasNext();)if(it.next().direct)it.remove();
+    }
+    public synchronized String connectDirect(String origin,String ip){
+        if(revoked || !directEnabled || !origin.isEmpty())return null;
+        long now=clock.now();
+        // A reconnect replaces the previous direct session from that phone address.
+        for(Iterator<Session> it=sessions.values().iterator();it.hasNext();){Session s=it.next();if(s.direct && s.ip.equals(ip))it.remove();}
+        return createSession(origin,ip,now,true,true);
+    }
+    private String createSession(String origin,String ip,long now,boolean nativeApp,boolean direct){
         for(Iterator<Map.Entry<String,Session>> it=sessions.entrySet().iterator();it.hasNext();)if(it.next().getValue().until<=now)it.remove();
         if(sessions.size()>=8)return null;
-        byte[] random=new byte[24];new SecureRandom().nextBytes(random);StringBuilder token=new StringBuilder();for(byte b:random)token.append(String.format(Locale.US,"%02x",b&255));
-        sessions.put(token.toString(),new Session(origin,ip,now,nativeApp));return token.toString();
+        String token=randomToken();
+        sessions.put(token,new Session(origin,ip,now,nativeApp,direct));return token;
+    }
+    public synchronized boolean directSession(String token){Session s=sessions.get(token);return s!=null && s.direct;}
+    public synchronized void release(String token){sessions.remove(token);
     }
     public synchronized boolean authenticated(String token,String origin){return authenticated(token,origin,null);}
     public synchronized boolean authenticated(String token,String origin,String ip){Session s=sessions.get(token);long now=clock.now();if(s==null||s.until<=now||!s.origin.equals(origin)||s.nativeApp&&!s.ip.equals(ip))return false;if(s.nativeApp)s.until=Math.min(s.maximum,now+1800000L);return true;}

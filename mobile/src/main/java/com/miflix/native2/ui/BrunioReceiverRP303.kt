@@ -25,16 +25,19 @@ internal data class BrunioTargetRP303(val name:String,val host:String) {
     val id get()="brunio:$host"
     private val root get()="http://$host:8765"
     private suspend fun post(path:String,fields:Map<String,String>,token:String?=null):JSONObject=withContext(Dispatchers.IO) {
-        require(path in setOf("/connect","/status","/send","/remote","/pair-request"))
+        require(path in setOf("/connect","/connect-direct","/disconnect","/status","/send","/remote","/pair-request"))
         val url=URL(root+path)
         val c=url.openConnection(Proxy.NO_PROXY) as HttpURLConnection
         try {
             c.instanceFollowRedirects=false;c.connectTimeout=2500;c.readTimeout=3500;c.requestMethod="POST";c.doOutput=true
             c.setRequestProperty("Content-Type","application/x-www-form-urlencoded")
+            if(path=="/connect-direct") c.setRequestProperty("X-Brunio-Cast","native")
             if(token!=null) c.setRequestProperty("Authorization","Bearer $token")
             val body=fields.entries.joinToString("&") {URLEncoder.encode(it.key,"UTF-8")+"="+URLEncoder.encode(it.value,"UTF-8")}
             c.outputStream.use {it.write(body.toByteArray(Charsets.UTF_8))}
-            check(c.responseCode in 200..299)
+            val response=c.responseCode
+            if(path=="/connect-direct" && response==403) throw DirectCastDisabledRP327()
+            check(response in 200..299)
             val data=c.inputStream.use {input->
                 val bytes=ByteArray(131072);var offset=0
                 while(offset<bytes.size) {val count=input.read(bytes,offset,bytes.size-offset);if(count<0) break;offset+=count}
@@ -43,6 +46,12 @@ internal data class BrunioTargetRP303(val name:String,val host:String) {
             JSONObject(data)
         } finally {c.disconnect()}
     }
+    suspend fun connectDirectRP327():BrunioSessionRP303 {
+        val token=post("/connect-direct",mapOf("client" to "app")).getString("token")
+        require(token.matches(Regex("[0-9a-f]{48}")))
+        return BrunioSessionRP303(this,token)
+    }
+    internal suspend fun releaseRP327(token:String) {post("/disconnect",mapOf("client" to "app"),token)}
     suspend fun requestPairingRP323() {post("/pair-request",mapOf("client" to "app"))}
     suspend fun pair(code:String):BrunioSessionRP303 {
         require(code.matches(Regex("[0-9]{6}")))
@@ -62,8 +71,10 @@ internal data class BrunioTargetRP303(val name:String,val host:String) {
         check(result.optBoolean("accepted"))
     }
 }
+internal class DirectCastDisabledRP327:Exception()
 internal class BrunioSessionRP303(private val target:BrunioTargetRP303,private val token:String) {
     suspend fun status()=target.status(token)
+    suspend fun releaseRP327()=target.releaseRP327(token)
     suspend fun play(req:PlayerRequest)=target.send(token,req)
     suspend fun command(action:String,value:String="")=target.command(token,action,value)
 }

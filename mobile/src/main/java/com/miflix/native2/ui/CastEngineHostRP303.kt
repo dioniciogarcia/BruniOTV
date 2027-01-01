@@ -56,7 +56,6 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
     private val lan=linkedMapOf<String,Receiver267>()
     private val nativeTargets=linkedMapOf<String,BrunioTargetRP303>()
     private var native:BrunioSessionRP303?=null
-    private var pendingNative:CastDeviceRP291?=null
     private var cast:CastContext?=null
     private var session:CastSession?=null
     private var receiver:Receiver267?=null
@@ -79,7 +78,7 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
     private fun list()=CastFormatRP291.ordered(routes.values.map {CastDeviceRP291("google:"+it.id,it.name,CastKindRP291.GOOGLE)}+
         lan.values.map {CastDeviceRP291(it.id,it.name,CastKindRP291.DLNA)}+nativeTargets.values.map {CastDeviceRP291(it.id,it.name,CastKindRP291.BRUNIO)}+listOfNotNull(ready))
     private fun publish(link:CastLinkRP291=ui.value.link,device:CastDeviceRP291?=ui.value.device,note:String=ui.value.message) {
-        ui.value=CastUiRP291(link,list(),device,note,pendingNative!=null)
+        ui.value=CastUiRP291(link,list(),device,note)
     }
     override fun offerLocal(request:PlayerRequest,position:()->Long) {
         if(loadedId!=request.playbackId) {localOfferId=request.playbackId;localPosition=position}
@@ -155,18 +154,30 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
         if(!allowed() || connectJob?.isActive==true || inFlight!=null || ready?.id==device.id) return
         if(device.kind==CastKindRP291.BRUNIO) {
             val target=nativeTargets[device.id] ?: run {message(tr("Busca el dispositivo de nuevo.","Scan for the device again."));return}
-            pendingNative=device;publish(CastLinkRP291.CONNECTING,device,tr("Solicitando el código a la TV…","Requesting the TV code…"))
-            scope.launch {
+            publish(CastLinkRP291.CONNECTING,device,tr("Conectando a BruniO TV…","Connecting to BruniO TV…"))
+            connectJob=scope.launch {
+                var connected:BrunioSessionRP303?=null
                 try {
-                    target.requestPairingRP323()
-                    if(pendingNative?.id==device.id) message(tr("Introduce el código que aparece en la TV.","Enter the code shown on the TV."))
-                } catch(e:CancellationException) {throw e} catch(_:Exception) {
-                    if(pendingNative?.id==device.id) message(tr("Abre Conectar teléfono / PC en la TV para obtener el código.","Open Connect phone / PC on the TV to get its code."))
+                    connected=withTimeout(10000L) {target.connectDirectRP327()}
+                    ensureActive()
+                    stopCurrent()
+                    native=connected;ready=device;blocked=null
+                    publish(CastLinkRP291.CONNECTED,device,tr("Elige una película o serie.","Choose a movie or show."))
+                    watchNativeRP322(checkNotNull(connected))
+                } catch(e:Exception) {
+                    if(e is CancellationException && e !is TimeoutCancellationException) throw e
+                    val note=if(e is DirectCastDisabledRP327)
+                        tr("En BruniO TV, abre Conectar teléfono / PC y activa Sin código una sola vez.","On BruniO TV, open Connect phone / PC and turn on Without code once.")
+                    else tr("No se pudo conectar. Actualiza BruniO TV y comprueba la red.","Unable to connect. Update BruniO TV and check the network.")
+                    if(ready!=null) publish(CastLinkRP291.CONNECTED,ready,note)
+                    else publish(CastLinkRP291.DISCONNECTED,device,note)
+                } finally {
+                    connected?.let {orphan->if(native!==orphan) withContext(NonCancellable) {runCatching {withTimeout(1500L) {orphan.releaseRP327()}}}}
+                    if(ui.value.link==CastLinkRP291.CONNECTING) publish(if(ready==null) CastLinkRP291.IDLE else CastLinkRP291.CONNECTED,ready,"")
                 }
             }
             return
         }
-        pendingNative=null
         val route=routes[device.id.removePrefix("google:")]
         val target=lan[device.id]
         if(device.kind==CastKindRP291.GOOGLE && route==null || device.kind==CastKindRP291.DLNA && target==null || device.kind==CastKindRP291.BRUNIO) {
@@ -208,19 +219,6 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
                 ready=null;session=null;receiver=null
                 publish(CastLinkRP291.DISCONNECTED,device,tr("No se pudo conectar. Busca el dispositivo de nuevo.","Unable to connect. Scan for the device again."))
             }
-        }
-    }
-    override fun pair(code:String) {
-        val device=pendingNative ?: return
-        val target=nativeTargets[device.id] ?: return
-        if(connectJob?.isActive==true || !allowed()) return
-        connectJob=scope.launch {
-            try {
-                val paired=withTimeout(10000L) {target.pair(code)}
-                stopCurrent();native=paired;pendingNative=null;ready=device;blocked=null
-                publish(CastLinkRP291.CONNECTED,device,tr("Elige una película o serie.","Choose a movie or show."))
-                watchNativeRP322(paired)
-            } catch(e:CancellationException) {throw e} catch(_:Exception) {message(tr("Código incorrecto o vencido.","Incorrect or expired code."))}
         }
     }
     private fun matchesNative(req:PlayerRequest,status:org.json.JSONObject):Boolean = status.optBoolean("active") && status.optString("cloud")==req.item.cloudId && (req.item.type!="series" || status.optInt("season")==req.season && status.optInt("episode")==req.episode)
@@ -439,7 +437,7 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
                 catch(_:Exception) {
                     if(++failed>=3) {
                         val lost=ready;ready=null;native=null;active=null;loadedId=null;media.value=null
-                        publish(CastLinkRP291.DISCONNECTED,lost,tr("Se perdió la conexión. Vuelve a vincular la TV.","Connection lost. Pair the TV again."));break
+                        publish(CastLinkRP291.DISCONNECTED,lost,tr("Se perdió la conexión. Vuelve a conectar la TV.","Connection lost. Connect to the TV again."));break
                     }
                 }
                 delay(if(media.value==null) 2000L else 1000L)
@@ -500,6 +498,7 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
         val oldSession=session;val oldReceiver=receiver;val oldNative=native;val oldReq=active
         ready=null;loadedId=null;session=null;receiver=null;native=null;active=null;media.value=null
         if(stopNativePlayback && oldNative!=null && oldReq!=null) try {withTimeoutOrNull(5000L) {if(matchesNative(oldReq,oldNative.status())) oldNative.command("home")}} catch(e:CancellationException) {throw e} catch(_:Exception) {}
+        if(oldNative!=null) try {withTimeoutOrNull(1500L) {oldNative.releaseRP327()}} catch(e:CancellationException) {throw e} catch(_:Exception) {}
         if(oldSession!=null) runCatching {
             oldSession.remoteMediaClient?.stop()
             cast?.sessionManager?.endCurrentSession(true)
@@ -507,7 +506,7 @@ private class ActiveCastRP303(private val context:Context,private val state:AppS
         if(oldReceiver!=null) try {withTimeoutOrNull(5000L) {oldReceiver.stop303()}} catch(e:CancellationException) {throw e} catch(_:Exception) {}
     }
     override fun disconnect() {
-        connectJob?.cancel();connectJob=null;pendingNative=null
+        connectJob?.cancel();connectJob=null
         scope.launch {
             blocked=state.playerRequest?.playbackId
             stopCurrent();localOfferId=null;localPosition=null

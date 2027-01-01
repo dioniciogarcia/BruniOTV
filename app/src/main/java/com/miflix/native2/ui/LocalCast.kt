@@ -27,7 +27,7 @@ import java.net.Inet4Address
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 
-/** Advertise on the foreground LAN; authentication opens only while the TV displays a pairing code. */
+/** Foreground LAN receiver; direct native Cast is an explicit per-profile setting. */
 @Composable
 internal fun LocalCastHost(state: AppState) {
     val dismissRemoteRP167=LocalAssistantDismissNavigationRP160.current
@@ -36,6 +36,9 @@ internal fun LocalCastHost(state: AppState) {
     val manager=remember {context.getSystemService(ConnectivityManager::class.java)}
     val main=remember {Handler(Looper.getMainLooper())}
     var enabled by remember {mutableStateOf(true)}
+    val directPrefs=remember {context.getSharedPreferences("brunio_cast_direct_rp327",android.content.Context.MODE_PRIVATE)}
+    val directKey="allow:"+state.localExtrasScope()
+    var directEnabled by remember(directKey) {mutableStateOf(directPrefs.getBoolean(directKey,false))}
     var pairingRevision by remember {mutableIntStateOf(0)}
     var revision by remember {mutableIntStateOf(0)}
     var receiver by remember {mutableStateOf<LocalCastServer?>(null)}
@@ -92,6 +95,7 @@ internal fun LocalCastHost(state: AppState) {
                             }
                         }
                     },false)
+                    server.setDirectEnabled(directEnabled)
                     server.setOnPairRequested {main.post {
                         if(receiver===server && state.appForeground && state.activeProfile.id==owner && state.session?.userId==account && !state.kidsMode && state.watchParty==null) {
                             if(state.localCastPairing && (receiver?.pairUntil ?: 0L)<=System.currentTimeMillis()) {receiver?.openPairing();pairingRevision++} else state.localCastPairing=true
@@ -132,7 +136,9 @@ internal fun LocalCastHost(state: AppState) {
         receiver=server;state.localCastReceiverActiveRP303=server!=null
         onDispose {server?.close();receiver=null;state.localCastReceiverActiveRP303=false;command?.cancel()}
     }
-    // Keep discovery independent from authorization. A phone asks the TV to display a code.
+    // Update consent without restarting the receiver or the video.
+    LaunchedEffect(receiver,directEnabled) {receiver?.setDirectEnabled(directEnabled)}
+    // Legacy and browser pairing remains independent from direct native Cast.
     DisposableEffect(receiver,state.localCastPairing) {
         val local=receiver
         if(local!=null && state.localCastPairing) {local.openPairing();pairingRevision++}
@@ -173,10 +179,16 @@ internal fun LocalCastHost(state: AppState) {
                 Text(tr("Solo en la misma red local (Wi-Fi o Ethernet). BruniO debe permanecer abierto. No disponible durante una sala ni en Infantil.","Same local network only (Wi-Fi or Ethernet). Keep BruniO open. Unavailable during a Party or in Kids."),color=Muted,fontSize=14.sp)
                 receiver?.let {server ->
                     Text(tr("Control remoto móvil","Mobile remote control"),color=Color.White,fontSize=19.sp)
+                    Text(tr("Conexión sin código: permite que otros dispositivos de tu misma red controlen la reproducción. Actívala solo en una red de confianza.","Connect without a code: allows other devices on your local network to control playback. Enable only on a trusted network."),color=Muted,fontSize=13.sp)
+                    FocusButton(if(directEnabled) tr("Sin código: activado","Without code: On") else tr("Sin código: desactivado","Without code: Off"),modifier=Modifier.focusRequester(first)) {
+                        directEnabled=!directEnabled
+                        directPrefs.edit().putBoolean(directKey,directEnabled).apply()
+                        server.setDirectEnabled(directEnabled)
+                    }
                     Text("IP: "+server.url.removePrefix("http://").substringBefore(":"),color=Color.White,fontSize=18.sp)
                     val expired=now>=server.pairUntil
                     if(!expired) {
-                        Text(tr("Código: ","Code: ")+server.code,color=Accent,fontSize=28.sp,fontWeight=tvHeadRP287)
+                        if(!directEnabled) Text(tr("Código (versiones anteriores): ","Code (older versions): ")+server.code,color=Accent,fontSize=22.sp,fontWeight=tvHeadRP287)
                         QrCode(server.catalogUrl,190.dp)
                         Text(server.catalogUrl,color=Color.White,fontSize=12.sp)
                         Text(tr("Enlace válido: ","Link valid: ")+((server.pairUntil-now)/1000).coerceAtLeast(0)+"s",color=Accent,fontSize=16.sp)
@@ -185,7 +197,7 @@ internal fun LocalCastHost(state: AppState) {
                 }
                 if(message.isNotBlank()) Text(message,color=Color.White)
                 Row(horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                    FocusButton(tr("Nuevo enlace","New link"),modifier=Modifier.focusRequester(first)) {receiver?.let {it.openPairing();pairingRevision++} ?: run {revision++}}
+                    FocusButton(tr("Nuevo enlace","New link"),modifier=if(receiver==null) Modifier.focusRequester(first) else Modifier) {receiver?.let {it.openPairing();pairingRevision++} ?: run {revision++}}
                     FocusButton(tr("Desconectar","Disconnect")) {enabled=false;state.localCastPairing=false}
                     if(liteRP307) FocusButton(tr("Cerrar","Close")) {state.localCastPairing=false}
                 }

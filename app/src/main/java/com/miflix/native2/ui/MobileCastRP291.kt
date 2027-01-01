@@ -202,17 +202,6 @@ internal fun MobileCastSheetRP291(ui:CastUiRP291?,actions:CastActionsRP291?,load
                 MobilePillRP274(if(ui.link==CastLinkRP291.CONNECTED) tr("Desconectar","Disconnect") else tr("Cancelar","Cancel"),primary=false) {actions.disconnect()}
             }}
         }
-        if(ui.pairing && device!=null) {
-            var code by remember(device.id) {mutableStateOf("")}
-            Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Text(tr("Abre Conectar teléfono / PC en BruniO TV, incluso durante la reproducción, e introduce el código de seis dígitos.","Open Connect phone / PC on BruniO TV, even while a video is playing, and enter its six-digit code."),color=MobileLookRP274.soft,fontSize=14.sp)
-                androidx.compose.foundation.text.BasicTextField(value=code,onValueChange={code=it.filter {ch->ch in '0'..'9'}.take(6)},
-                    singleLine=true,keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(keyboardType=androidx.compose.ui.text.input.KeyboardType.NumberPassword),
-                    textStyle=androidx.compose.ui.text.TextStyle(color=Color.White,fontSize=24.sp),cursorBrush=androidx.compose.ui.graphics.SolidColor(Color.White),
-                    modifier=Modifier.fillMaxWidth().background(Color.White.copy(alpha=.08f),RoundedCornerShape(12.dp)).padding(14.dp))
-                MobilePillRP274(tr("Conectar","Connect"),enabled=code.length==6) {actions.pair(code);code=""}
-            }
-        }
         if(current==null && ui.devices.none {it.kind==CastKindRP291.BRUNIO}) MobileNoteRP276(tr("Abre BruniO TV. Si no aparece en la red, usa Conectar por IP con la dirección mostrada en la TV.","Open BruniO TV. If it does not appear on the network, use Connect by IP with the address shown on the TV."),Modifier.padding(horizontal=20.dp))
         val others=CastFormatRP291.ordered(ui.devices).filter {it.id!=current?.id}
         if(others.isNotEmpty()) {

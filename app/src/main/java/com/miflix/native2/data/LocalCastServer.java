@@ -47,6 +47,7 @@ public final class LocalCastServer implements AutoCloseable {
     private static String newCode(){return String.format(Locale.US,"%06d",new SecureRandom().nextInt(1000000));}
     public void openPairing(){access.openPairing(newCode());}
     public void closePairing(){access.closePairing();}
+    public void setDirectEnabled(boolean enabled){access.setDirectEnabled(enabled);}
     public String getCode(){return access.getCode();}
     private void startDiscovery(){
         try {
@@ -97,6 +98,12 @@ public final class LocalCastServer implements AutoCloseable {
         Map<String,String> form=new HashMap<>();for(String field:new String(bytes,StandardCharsets.UTF_8).split("&")){String[] pair=field.split("=",2);if(pair.length==2)form.put(URLDecoder.decode(pair[0],"UTF-8"),URLDecoder.decode(pair[1],"UTF-8"));}
         // Native LAN discovery/pair prompt never reveals a code, token or playback metadata.
         if(request[1].equals("/pair-request") && origin.isEmpty() && "app".equals(value(form,"client",""))){pairPrompt();reply(s,202,"{\"ok\":true}",origin);return;}
+        if(request[1].equals("/connect-direct")){
+            // This is a native-only request; browsers retain the QR/code authorization.
+            String token=origin.isEmpty() && "native".equals(value(h,"x-brunio-cast","")) && "app".equals(value(form,"client",""))
+                ?access.connectDirect(origin,s.getInetAddress().getHostAddress()):null;
+            reply(s,token==null?403:200,token==null?"{\"ok\":false}":"{\"ok\":true,\"token\":\""+token+"\"}",origin);return;
+        }
         if(request[1].equals("/connect")){
             String token=form.containsKey("ticket")?access.connectLink(value(form,"ticket",""),origin,s.getInetAddress().getHostAddress()):"app".equals(value(form,"client",""))?access.connectNative(value(form,"code",""),origin,s.getInetAddress().getHostAddress()):access.connect(value(form,"code",""),origin,s.getInetAddress().getHostAddress());
             if(token!=null && onConnected!=null)onConnected.run();
@@ -104,9 +111,12 @@ public final class LocalCastServer implements AutoCloseable {
         }
         String auth=value(h,"authorization","");String token=auth.startsWith("Bearer ")?auth.substring(7):"";
         if(!access.authenticated(token,origin,s.getInetAddress().getHostAddress())){reply(s,401,"{\"ok\":false}",origin);return;}
+        if(request[1].equals("/disconnect")){access.release(token);reply(s,200,"{\"ok\":true}",origin);return;}
         if(request[1].equals("/status")){reply(s,200,statusJson,origin);return;}
         if(request[1].equals("/remote")){
             String action=value(form,"action","");String value=value(form,"value","");String id=value(form,"request","");
+            // Direct Cast is a playback controller, not a general TV keyboard/navigation API.
+            if(access.directSession(token) && !Arrays.asList("home","cast_play","cast_pause","cast_next","cast_volume","seek_to","cast_audio","cast_subtitle").contains(action)){reply(s,403,"{}",origin);return;}
             RemoteCommands remote=remoteCommands;
             if(remote==null || !RemotePolicyRP167.valid(action,value) || !id.matches("[a-zA-Z0-9-]{8,80}")){reply(s,400,"{}",origin);return;}
             if(!access.duplicate(token,id))remote.remote(action,value);
@@ -115,6 +125,7 @@ public final class LocalCastServer implements AutoCloseable {
         if(request[1].equals("/send")){
             String cloud=value(form,"cloud","");String action=value(form,"action","details");String id=value(form,"request","");
             if(!cloud.matches("tmdb:(movie|series):[1-9][0-9]{0,8}")||!action.matches("details|play")||!id.matches("[a-zA-Z0-9-]{8,80}")){reply(s,400,"{}",origin);return;}
+            if(access.directSession(token) && !"play".equals(action)){reply(s,403,"{}",origin);return;}
             int season=Integer.parseInt(value(form,"season","1"));int episode=Integer.parseInt(value(form,"episode","1"));if(season<1||season>10000||episode<1||episode>10000){reply(s,400,"{}",origin);return;}
             if(!access.duplicate(token,id))commands.send(cloud,action,season,episode);
             reply(s,202,"{\"ok\":true,\"accepted\":true}",origin);return;
