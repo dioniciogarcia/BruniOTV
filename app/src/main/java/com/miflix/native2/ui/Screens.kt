@@ -143,7 +143,7 @@ internal fun AppShell(state: AppState, screen: Screen, onNavigate: (Screen) -> U
     Box(Modifier.fillMaxSize()) {
     art?.invoke()
     Column(Modifier.fillMaxSize().then(if(art==null) Modifier.themePageRP186() else Modifier)) {
-        if(state.easyModeRP79) EasyNavigationRP79(state,onMoveDown={contentFocus.requestFocus()})
+        if(com.miflix.native2.data.LiteEdition.enabled || state.easyModeRP79) EasyNavigationRP79(state,onMoveDown={contentFocus.requestFocus()})
         else Sidebar(screen, state.activeProfile.name, onNavigate, state.unreadNoticeCount, state.activeProfile,
             claimInitialFocus=claimHeaderFocus,onMoveDown={ contentFocus.requestFocus(); Unit },onEditPicture={ state.profilePhotoEditor=state.activeProfile },kids=state.kidsMode,onPassport={state.openPairing(passport=true)})
         Box(Modifier.weight(1f).fillMaxWidth().padding(bottom=if(TvSkinRP287.on) 0.dp else 24.dp).focusRequester(contentFocus).focusGroup(), content = content)

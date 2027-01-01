@@ -982,7 +982,7 @@ class AppState(context: Context) {
     }
     val comingMovies=mutableStateListOf<MediaSummary>()
     val comingSeries=mutableStateListOf<MediaSummary>()
-    private val ratingRepo=RatingRepository(BuildConfig.SUPABASE_URL,BuildConfig.SUPABASE_KEY)
+    private val ratingRepo by lazy {RatingRepository(BuildConfig.SUPABASE_URL,BuildConfig.SUPABASE_KEY)}
     private var loadedRatingsOwner=""
     private fun ratingsKey()="ratings_${session?.userId ?: "local"}_${activeProfile.id}"
     suspend fun loadRatings() {
@@ -1075,7 +1075,7 @@ class AppState(context: Context) {
         return session?.userId==scope.account && activeProfile.id==scope.profile && !kidsMode
     }
     private fun socialRoomKey()="room_rp1_${session?.userId}:${activeProfile.id}"
-    private val social = SocialRepository(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY)
+    private val social by lazy {SocialRepository(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY)}
     private val watchedFriendsRP93=com.miflix.native2.data.WatchedFriendsRP93(BuildConfig.SUPABASE_URL,BuildConfig.SUPABASE_KEY)
     internal val watchedFriendsOwnerRP93:String? get()=profileSocialSession()?.userId
     internal suspend fun friendsWhoWatchedRP93(cloudId:String):List<SocialPerson> {
@@ -1324,14 +1324,14 @@ class AppState(context: Context) {
     var traktStatus by mutableStateOf("")
     var traktDevice by mutableStateOf<org.json.JSONObject?>(null)
     private val local = LocalStore(context)
-    private val cloud = SupabaseRepository(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY)
-    private val pairingRepo = PairingRepository(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY)
+    private val cloud by lazy {SupabaseRepository(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY)}
+    private val pairingRepo by lazy {PairingRepository(BuildConfig.SUPABASE_URL, BuildConfig.SUPABASE_KEY)}
     private val updates = UpdateRepository()
     private val subtitleRepo = SubtitleRepository()
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     init {appScope.launch(Dispatchers.IO) {runCatching {com.miflix.native2.data.FinalCatalogRP97.rows()}}}
 
-    private val presenceEvents = com.miflix.native2.data.EventPresencePublisher(appContext,social,appScope)
+    private val presenceEvents by lazy {com.miflix.native2.data.EventPresencePublisher(appContext,social,appScope)}
     var socialReadyPlaybackId by mutableStateOf("")
         private set
     var socialEndedPlaybackId by mutableStateOf("")
@@ -1429,7 +1429,7 @@ class AppState(context: Context) {
     internal val nativePriorityRP295:Boolean get() = nativeSourceEnabled && !LiteEdition.enabled && !easyModeRP79
     internal fun activeVodManifestsRP295():List<String> =
         NativePriorityRP295.manifests(streamRepo.manifests(),nativePriorityRP295)
-    private val nativeFallbackRepoRP295=StreamRepository(BundledAddonsRP12.mandanguita)
+    private val nativeFallbackRepoRP295 by lazy {StreamRepository(BundledAddonsRP12.mandanguita)}
     internal val offerNativeSetupRP75:Boolean get() {nativeRevision;return nativeStore.offerSetup(session?.userId)}
     internal fun dismissNativeSetupRP75() {
         session?.userId?.let {nativeStore.dismissSetup(it);nativeRevision++}
@@ -2400,14 +2400,14 @@ class AppState(context: Context) {
     }
     var appForeground by mutableStateOf(false)
     var sessionNeedsSignIn by mutableStateOf(false)
-    var session by mutableStateOf(local.loadSession())
+    var session by mutableStateOf(if(LiteEdition.enabled) null else local.loadSession())
     private fun jwt(token: String): org.json.JSONObject = runCatching {
         org.json.JSONObject(String(android.util.Base64.decode(token.split('.')[1],android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP),Charsets.UTF_8))
     }.getOrDefault(org.json.JSONObject())
     private val sessionRenewal=SessionRenewal({ session },{ session=it;local.saveSession(it) },
         { jwt(it.accessToken).optLong("exp",0)*1000L<=System.currentTimeMillis()+90000L },{ cloud.refresh(it) })
     init {
-        if(context !is GuestContextRP150) Http.authorize={ url,headers,force ->
+        if(!LiteEdition.enabled && context !is GuestContextRP150) Http.authorize={ url,headers,force ->
             val root=BuildConfig.SUPABASE_URL.trimEnd('/')
             val bearer=headers["Authorization"]?.removePrefix("Bearer ")
             if(bearer==null || !(url.startsWith("$root/rest/v1/") || url.startsWith("$root/functions/v1/") || url.startsWith("$root/storage/v1/"))) headers
@@ -3308,7 +3308,7 @@ class AppState(context: Context) {
         if(session==null) local.saveOfflineProfiles(profiles.toList())
         selectProfile(p)
     }
-    private val avatarRepo=AvatarRepository(BuildConfig.SUPABASE_URL,BuildConfig.SUPABASE_KEY)
+    private val avatarRepo by lazy {AvatarRepository(BuildConfig.SUPABASE_URL,BuildConfig.SUPABASE_KEY)}
     var avatarUploadProfile by mutableStateOf<Profile?>(null)
     var avatarUploadRequest by mutableStateOf<PairingRequest?>(null)
     var avatarUploadStatus by mutableStateOf("")
@@ -3959,6 +3959,7 @@ class AppState(context: Context) {
     }
 
     fun configureReleaseAlertsRP164(force:Boolean=false) {
+        if(LiteEdition.enabled) return
         com.miflix.native2.data.ReleaseAlertsRP164.configure(appContext,favoriteOwnerRP164(),activeProfile.name,favorites.toList(),tmdb.token,tmdb.language,!kidsMode && session!=null && !OfflineModeRP291.active(this),force)
     }
     internal val homePositionsRP165=mutableMapOf<String,HomePositionRP165>()
@@ -5604,7 +5605,7 @@ class AppState(context: Context) {
                     kotlinx.coroutines.withContext(Dispatchers.Main.immediate) { updateBytes=bytes;updateTotal=total }
                 }
                 downloadedUpdate=file;updateStatus=tr("Descarga verificada. Lista para instalar.","Verified download. Ready to install.")
-            } catch(e: CancellationException) { updateStatus=tr("Descarga cancelada","Download cancelled");throw e } catch(e: Exception) { error="${tr("No se pudo descargar la actualización","Could not download the update")}: ${e.message}" } finally { updateDownloading=false }
+            } catch(e: CancellationException) { updateStatus=tr("Descarga cancelada","Download cancelled");throw e } catch(e: Exception) { error="${tr("No se pudo descargar la actualización","Could not download the update")}: ${e.message}";if(LiteEdition.enabled) updateStatus=error.orEmpty() } finally { updateDownloading=false }
         }
     }
     fun cancelUpdateDownload() { updateDownloadJob?.cancel() }
@@ -5613,7 +5614,7 @@ class AppState(context: Context) {
         runCatching { updates.install(context,file,info.versionCode) }
             .onSuccess { launched -> updateStatus=if(launched) tr("Confirma Instalar en la ventana de Android.","Confirm Install in the Android window.")
                 else tr("Permite instalar desde BruniO, vuelve y pulsa Instalar de nuevo.","Allow installs from BruniO, return and press Install again.") }
-            .onFailure { error="${tr("No se pudo abrir el instalador","Could not open the installer")}: ${it.message}" }
+            .onFailure { error="${tr("No se pudo abrir el instalador","Could not open the installer")}: ${it.message}";if(LiteEdition.enabled) updateStatus=error.orEmpty() }
     }
 
     fun signOut() {

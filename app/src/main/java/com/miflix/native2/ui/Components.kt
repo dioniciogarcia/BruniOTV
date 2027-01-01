@@ -202,10 +202,13 @@ fun FocusButton(
     var focused by remember { mutableStateOf(false) }
     val actionFocused=actionFocusVisibleRP64(focused)
     val actionShape=themeShapeRP181(if(ThemeRuntimeRP177.id.isBlank()) 50.dp else 16.dp)
-    val focusScale by animateFloatAsState(if(actionFocused) 1.024f else 1f,tween(115),label="actionFocusScaleRP193")
-    val borderTone by animateColorAsState(if(actionFocused) Color.White else if(destructive) Color(0xFF78404B) else if(primary) Accent.copy(alpha=.55f) else PanelBorder,tween(115),label="actionBorderRP193")
-    val focusFillRP197 by animateColorAsState(if(actionFocused) Color(0xFFF5F5F5) else Color.Transparent,tween(125),label="actionWhiteFillRP197")
-    val textToneRP197 by animateColorAsState(if(actionFocused) Color(0xFF161616) else if(destructive) Color(0xFFFFB9C3) else Color.White,tween(125),label="actionTextRP197")
+    val focusScale=if(com.miflix.native2.data.LiteEdition.enabled) 1f else animateFloatAsState(if(actionFocused) 1.024f else 1f,tween(115),label="actionFocusScaleRP193").value
+    val borderTarget=if(actionFocused) Color.White else if(destructive) Color(0xFF78404B) else if(primary) Accent.copy(alpha=.55f) else PanelBorder
+    val borderTone=if(com.miflix.native2.data.LiteEdition.enabled) borderTarget else animateColorAsState(borderTarget,tween(115),label="actionBorderRP193").value
+    val fillTarget=if(actionFocused) Color(0xFFF5F5F5) else Color.Transparent
+    val focusFillRP197=if(com.miflix.native2.data.LiteEdition.enabled) fillTarget else animateColorAsState(fillTarget,tween(125),label="actionWhiteFillRP197").value
+    val textTarget=if(actionFocused) Color(0xFF161616) else if(destructive) Color(0xFFFFB9C3) else Color.White
+    val textToneRP197=if(com.miflix.native2.data.LiteEdition.enabled) textTarget else animateColorAsState(textTarget,tween(125),label="actionTextRP197").value
     Box(
         modifier
             .graphicsLayer { scaleX=focusScale; scaleY=focusScale }

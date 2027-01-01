@@ -13,12 +13,36 @@ def signingKeyPassword = System.getenv('MIFLIX_SIGNING_KEY_PASSWORD')
 def hasStableSigning = [signingPath, signingPassword, signingAlias, signingKeyPassword].every { it }
 
 
+ // Keep the shared TV UI and media engine, but do not compile the TorBox transport into Lite.
+def liteSharedSourcesRP328 = layout.buildDirectory.dir('generated/liteSharedSourcesRP328')
+def liteAssetsRP328 = layout.buildDirectory.dir('generated/liteAssetsRP328')
+def stageLiteSourcesRP328 = tasks.register('stageLiteSourcesRP328', Sync) {
+    from('../app/src/main/java') {
+        exclude 'com/miflix/native2/data/NativeSourceRepository.kt'
+    }
+    into(liteSharedSourcesRP328)
+}
+def stageLiteAssetsRP328 = tasks.register('stageLiteAssetsRP328', Sync) {
+    from('../app/src/main/assets') {
+        exclude 'awards_catalog.json', 'brunio-local-cast.html', 'streaming_rp48/**/*.gif'
+    }
+    into(liteAssetsRP328)
+}
+tasks.configureEach {
+    if (name == 'preBuild' || (name.startsWith('compile') && (name.endsWith('Kotlin') || name.endsWith('JavaWithJavac')))) {
+        dependsOn(stageLiteSourcesRP328)
+    }
+    if (name == 'preBuild' || (name.startsWith('merge') && name.endsWith('Assets'))) {
+        dependsOn(stageLiteAssetsRP328)
+    }
+}
+
 android {
     sourceSets {
         main {
-            java.srcDirs = ['../app/src/main/java','../app/src/tv/java','src/main/java']
-            res.srcDirs = ['../app/src/main/res']
-            assets.srcDirs = ['../app/src/main/assets']
+            java.srcDirs = [liteSharedSourcesRP328.get().asFile,'../app/src/tv/java','src/main/java']
+            res.srcDirs = ['../app/src/main/res','src/main/res']
+            assets.srcDirs = [liteAssetsRP328.get().asFile]
         }
         test { java.srcDirs = ['src/test/java'] }
     }
@@ -32,8 +56,8 @@ android {
         minSdk 23
         targetSdk 36
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
-        versionCode 32
-        versionName '0.1.31-rp327'
+        versionCode 33
+        versionName '0.1.32-rp328'
 
         buildConfigField 'String', 'SUPABASE_URL', '"https://iwvhigqxsvvgyzdygiqa.supabase.co"'
         buildConfigField 'String', 'SUPABASE_KEY', '"sb_publishable_TdzEQXtDadVMKhSLVe0ihw_EAQ4iNsd"'

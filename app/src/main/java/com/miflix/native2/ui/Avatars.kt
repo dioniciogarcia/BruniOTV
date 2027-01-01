@@ -36,7 +36,7 @@ import com.miflix.native2.model.Profile
 import kotlinx.coroutines.delay
 
 data class AvatarOption(val key: String, val label: String, val image: Int)
-val ProfileAvatars = listOf(
+val ProfileAvatars = if(com.miflix.native2.data.LiteEdition.enabled) listOf(AvatarOption("none","Familia",R.drawable.brunio_icon)) else listOf(
     AvatarOption("ai:astronaut","Astronauta",R.drawable.brunio_avatar_astronaut),
     AvatarOption("ai:fox","Zorro",R.drawable.brunio_avatar_fox),
     AvatarOption("ai:robot","Robot",R.drawable.brunio_avatar_robot),
@@ -62,7 +62,7 @@ val ProfileAvatars = listOf(
 fun ProfileAvatar(profile: Profile, modifier: Modifier = Modifier, cornerRadius: androidx.compose.ui.unit.Dp = 20.dp) {
     val character=characterAvatar(profile.avatarValue)
     val option=ProfileAvatars.firstOrNull { it.key==profile.avatarValue }
-        ?: ProfileAvatars[(profile.id.hashCode() and Int.MAX_VALUE) % 4]
+        ?: ProfileAvatars[(profile.id.hashCode() and Int.MAX_VALUE) % minOf(4,ProfileAvatars.size)]
     Box(modifier.clip(RoundedCornerShape(cornerRadius)).background(Panel)) {
         if(profile.avatarValue=="none") {
             Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center) { Text(profile.name.take(1).uppercase(),color=Color.White,fontSize=24.sp,fontWeight=tvHeadRP287, lineHeight=29.sp) }

@@ -39,7 +39,7 @@ internal fun EasyNavigationRP79(state:AppState,onMoveDown:()->Unit={}) {
     var liteSettings by remember {mutableStateOf(false)}
     var liteUpdate by remember {mutableStateOf<Boolean?>(null)}
     if(LiteEdition.enabled) {
-        liteUpdate?.let {beta->AppUpdateDialog(state,beta) {liteUpdate=null}}
+        liteUpdate?.let {beta->LiteUpdateDialogRP328(state,beta) {liteUpdate=null}}
         if(liteSettings) androidx.compose.ui.window.Dialog(onDismissRequest={liteSettings=false}) {
             Column(Modifier.width(500.dp).background(Color(0xFF141414),RoundedCornerShape(16.dp)).padding(24.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
                 Text("Actualizaciones",color=Color.White,fontSize=28.sp,fontWeight=FontWeight.Bold)
@@ -168,6 +168,8 @@ internal fun EasyScreenRP79(state:AppState,screen:Screen) {
 
 @Composable
 internal fun EasyHomeRP79(state:AppState,owner:String) {
+    var showUpdate by remember {mutableStateOf(false)}
+    if(LiteEdition.enabled && showUpdate) LiteUpdateDialogRP328(state,false) {showUpdate=false}
     var loading by remember(owner) {mutableStateOf(true)}
     LaunchedEffect(owner) {try {state.loadEasyHomeRP79()} finally {loading=false}}
     LaunchedEffect(owner) {state.loadEasyRowsRP80()}
@@ -213,6 +215,12 @@ internal fun EasyHomeRP79(state:AppState,owner:String) {
                 loading=true
                 try {state.loadEasyHomeRP79();state.loadEasyRowsRP80(retry=true)} finally {loading=false}
             }}
+        }
+        if(LiteEdition.enabled) item(key="lite-update-rp328") {
+            Column(Modifier.fillMaxWidth().padding(horizontal=TvLookRP286.margin,vertical=24.dp),
+                horizontalAlignment=Alignment.CenterHorizontally) {
+                FocusButton("Actualizar BruniO Lite",Modifier.fillMaxWidth(),primary=true) {showUpdate=true}
+            }
         }
     }
     }

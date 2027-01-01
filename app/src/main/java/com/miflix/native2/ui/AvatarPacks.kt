@@ -18,7 +18,7 @@ data class CharacterAvatarPack(val id: String,val title: String,val image: Int,v
 data class CharacterAvatar(val key: String,val label: String,val pack: CharacterAvatarPack,val index: Int)
 
 // Existing atlas keys stay intact; new packs use small bundled character portraits.
-val CharacterAvatarPacks=listOf(
+val CharacterAvatarPacks=if(com.miflix.native2.data.LiteEdition.enabled) emptyList() else listOf(
     CharacterAvatarPack("friends","Friends",R.drawable.brunio_friends_0_rp138,listOf("Rachel Green","Monica Geller","Phoebe Buffay","Joey Tribbiani","Chandler Bing","Ross Geller"),portraits=listOf(R.drawable.brunio_friends_0_rp138,R.drawable.brunio_friends_1_rp138,R.drawable.brunio_friends_2_rp138,R.drawable.brunio_friends_3_rp138,R.drawable.brunio_friends_4_rp138,R.drawable.brunio_friends_5_rp138)),
     CharacterAvatarPack("visionquest","VisionQuest",R.drawable.brunio_visionquest_0_rp138,listOf("Vision","Ultron","Thomas","F.R.I.D.A.Y.","E.D.I.T.H.","J.A.R.V.I.S."),portraits=listOf(R.drawable.brunio_visionquest_0_rp138,R.drawable.brunio_visionquest_1_rp138,R.drawable.brunio_visionquest_2_rp138,R.drawable.brunio_visionquest_3_rp138,R.drawable.brunio_visionquest_4_rp138,R.drawable.brunio_visionquest_5_rp138)),
     CharacterAvatarPack("loki","Loki",R.drawable.brunio_loki_0_rp138,listOf("Loki","Mobius M. Mobius","Sylvie","Hunter B-15","Ravonna Lexus Renslayer","Miss Minutes"),portraits=listOf(R.drawable.brunio_loki_0_rp138,R.drawable.brunio_loki_1_rp138,R.drawable.brunio_loki_2_rp138,R.drawable.brunio_loki_3_rp138,R.drawable.brunio_loki_4_rp138,R.drawable.brunio_loki_5_rp138)),
